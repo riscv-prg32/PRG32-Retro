@@ -403,6 +403,63 @@ class TestInEmulator(unittest.TestCase):
                 ok, text = clock_check.check(prg, self.ROMS, video)
                 self.assertTrue(ok, text)
 
+    def colours(self, png):
+        from PIL import Image
+        img = Image.open(png).convert("RGB")
+        counts = {}
+        for r, g, b in img.getdata():
+            if r > 200 and g > 200 and b < 140:
+                k = "yellow"
+            elif g > 150 and r < 160 and b < 120:
+                k = "green"
+            elif r > 150 and g < 160 and b < 180:
+                k = "red"
+            else:
+                continue
+            counts[k] = counts.get(k, 0) + 1
+        return counts
+
+    def assert_retro_probe(self, png, sprite_px):
+        c = self.colours(png)
+        self.assertGreater(c.get("green", 0), 4000, c)            # A6, A19: recoloured, still there
+        self.assertGreaterEqual(c.get("yellow", 0), sprite_px, c)  # A7: the rewritten sprite
+        self.assertLess(c.get("red", 0), 50, c)                   # nothing left of the old colour
+
+    @unittest.skipUnless(HAVE_CC65, "no cc65")
+    def test_c64_recolour_persistence_and_sprite_cache(self):
+        """Assessment A6, A7, A19 on the C64; also the sprite at an odd address,
+        which cc65 does not align (a plain RGB565 array must not look tagged)."""
+        import shutil
+        import subprocess
+        if not shutil.which("x64sc") or not (self.ROMS / "kernal_generic.rom").exists():
+            self.skipTest("needs VICE and the Open ROMs (the pinned image has both)")
+        from prg32retro import target_c64
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = project.load(HERE / "carts" / "retro", Path(tmp) / "w")
+            prg = target_c64.build(proj, Path(tmp) / "w" / "c64", Path(tmp) / "out")[0]
+            png = Path(tmp) / "c64.png"
+            subprocess.run([sys.executable, str(ROOT / "tools" / "screenshot.py"), str(prg), str(png),
+                            "--roms", str(self.ROMS), "--cycles", "40000000"], check=True,
+                           stdout=subprocess.DEVNULL)
+            self.assert_retro_probe(png, 256)
+
+    @unittest.skipUnless(HAVE_M68K, "no m68k gcc")
+    def test_amiga_recolour_persistence_and_sprite_cache(self):
+        """Assessment A6, A7, A19 on the Amiga (A500, AROS ROM)."""
+        import shutil
+        import subprocess
+        roms = self.ROMS.parent / "amiga"
+        if not shutil.which("fs-uae") or not (roms / "aros-amiga-m68k-rom.bin").exists():
+            self.skipTest("needs FS-UAE and the AROS ROM (the pinned image has both)")
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = project.load(HERE / "carts" / "retro", Path(tmp) / "w")
+            adf = [f for f in target_amiga.build(proj, Path(tmp) / "w" / "amiga", Path(tmp) / "out")
+                   if f.suffix == ".adf"][0]
+            png = Path(tmp) / "amiga.png"
+            subprocess.run([sys.executable, str(ROOT / "tools" / "screenshot.py"), str(adf), str(png),
+                            "--roms", str(roms), "--seconds", "30"], check=True, stdout=subprocess.DEVNULL)
+            self.assert_retro_probe(png, 256)
+
     @unittest.skipUnless(HAVE_CC65, "no cc65")
     def test_d64_boots_from_disk(self):
         """Brief 6.15: the .d64 loads and runs with the free ROMs, no 1541 ROM."""
