@@ -238,7 +238,9 @@ static uint16_t sample_hash(const uint16_t *px, unsigned int n) {
     uint16_t h = (uint16_t)n;
     unsigned int i, step = n >> 5;
     if (!step) step = 1;
-    for (i = 0; i < n; i += step) h = (uint16_t)(((h << 3) | (h >> 13)) ^ px[i]);
+    /* h*31 + p: rotate-and-xor would cancel, because the 16 rotations repeat
+       within 32 samples and a uniform fill hashed the same in any colour. */
+    for (i = 0; i < n; i += step) h = (uint16_t)((h << 5) - h + px[i]);
     return h;
 }
 
