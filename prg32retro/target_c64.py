@@ -84,11 +84,38 @@ def build(project: Project, work: Path, dist: Path, int_bits: int = 32,
         if "overflow" in msg.lower() or "exceeds" in msg.lower():
             msg += f"\nThe program does not fit below ${HIMEM:04X} (about 30 KB for code and data)."
         raise BuildError(msg) from exc
+    check_fit(mapfile)
     disk = dist / f"{project.name}-c64.d64"
     disk_name = re.sub(r"[^A-Z0-9 ]", " ", project.name.upper())[:16].strip() or "PRG32"
     file_name = re.sub(r"[^A-Z0-9 ]", " ", project.name.upper())[:16].strip() or "GAME"
     d64.write_d64(disk, disk_name, [(file_name, prg.read_bytes())])
     return [prg, disk]
+
+
+STACK = 0x0800      # __STACKSIZE__ in c64.cfg
+HIBSS_LIMITS = {"HIBSS": (0x8400, 0xA000), "HIBSS2": (0xC400, 0xD000)}
+
+
+def segments(mapfile: Path) -> dict:
+    text = mapfile.read_text(encoding="utf-8", errors="replace")
+    part = text.split("Segment list:", 1)[-1].split("Exports list", 1)[0]
+    return {m[0]: (int(m[1], 16), int(m[2], 16), int(m[3], 16))
+            for m in re.findall(r"^(\w+)\s+([0-9A-F]{6})\s+([0-9A-F]{6})\s+([0-9A-F]{6})", part, re.M)}
+
+
+def check_fit(mapfile: Path) -> None:
+    """ld65 misses an overflow of the BSS area when its computed size is negative
+    (BSS starting above HIMEM - stack): check the final addresses ourselves."""
+    seg = segments(mapfile)
+    end = max((e + 1 for name, (s, e, size) in seg.items()
+               if size and name not in HIBSS_LIMITS and name != "ZEROPAGE"), default=0)
+    if end > HIMEM - STACK:
+        raise BuildError(f"the program needs RAM up to ${end:04X}, but code, data and BSS must end below "
+                         f"${HIMEM - STACK:04X} (the 2 KB C stack sits under ${HIMEM:04X}): "
+                         f"{end - (HIMEM - STACK)} bytes too many")
+    for name, (lo, hi) in HIBSS_LIMITS.items():
+        if name in seg and seg[name][2] and seg[name][1] + 1 > hi:
+            raise BuildError(f"{name} ends at ${seg[name][1] + 1:04X}, past ${hi:04X}")
 
 
 def memory_summary(work: Path) -> str:
