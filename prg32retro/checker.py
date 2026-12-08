@@ -31,6 +31,9 @@ ALL_TARGETS = TARGETS + ("host",)
 # 30 KB below $8000 once a typical game's code is in.
 C64_DATA_WARN = 8 * 1024
 C64_DATA_LIMIT = 18 * 1024
+# The fit prediction's own error, from the corpus (docs/evaluation.md): within
+# this many bytes of the limit the checker warns instead of deciding.
+C64_FIT_MARGIN = 1024
 
 CHECK_HEADERS = dict(c89.FAKE_HEADERS)
 CHECK_HEADERS["stdint.h"] = c89.FAKE_HEADERS["stdint.h"].replace(
@@ -96,6 +99,7 @@ class Report:
     findings: dict[str, list[Finding]] = field(default_factory=lambda: {t: [] for t in ALL_TARGETS})
     static_bytes: dict[str, int] = field(default_factory=dict)
     parsed: bool = True
+    c64_estimate: dict | None = None
 
     def ok(self, target: str) -> bool:
         return not any(f.level == "error" for f in self.findings[target])
@@ -285,7 +289,49 @@ def _analyse(source: Path, include_dirs: list[Path], work: Path, api: set[str]) 
     ast = c_parser.CParser().parse(text, filename=str(source))
     scan = _Scan(c89.source_label(source), api)
     scan.visit(ast)
+    scan.code_nodes = sum(_count(e.body) for e in ast.ext
+                          if isinstance(e, c_ast.FuncDef) and scan.mine(e))
     return scan
+
+
+def _count(node) -> int:
+    n, stack = 0, [node]
+    while stack:
+        x = stack.pop()
+        n += 1
+        stack.extend(c for _, c in x.children())
+    return n
+
+
+# ---- C64 fit prediction (brief 5.2) ----
+
+C64_SIZES = Path(__file__).resolve().parent / "c64_sizes.json"
+
+
+def c64_estimate(used_api, code_nodes: int, static_bytes: int, audio_bytes: int = 0) -> dict:
+    """Bytes the C64 build will need below $7800, from the measured runtime table
+    (tools/c64_sizes.py) and the corpus calibration for the game's own code."""
+    import json
+    import math
+    t = json.loads(C64_SIZES.read_text(encoding="utf-8"))
+    owner = {e: m for m, i in t["modules"].items() for e in i["exports"]}
+    todo = [owner[n] for n in used_api if n in owner] + list(t["core"]["needs"])
+    mods: set[str] = set()
+    while todo:
+        m = todo.pop()
+        if m not in mods:
+            mods.add(m)
+            todo.extend(t["modules"][m]["needs"])
+    runtime = t["core"]["main"] + sum(t["modules"][m]["main"] for m in mods)
+    high = dict(t["core"]["high"])
+    for m in mods:
+        for seg, n in t["modules"][m]["high"].items():
+            high[seg] = high.get(seg, 0) + n
+    code = math.ceil(code_nodes * t["code_per_node"])
+    total = runtime + t["libc_bytes"] + code + static_bytes + audio_bytes
+    return {"total": total, "budget": t["budget"], "runtime": runtime, "modules": sorted(mods),
+            "code": code, "static": static_bytes, "libc": t["libc_bytes"], "audio": audio_bytes,
+            "high": high, "high_limits": t["high_limits"]}
 
 
 def _token_scan(source: Path, report: Report, defined: set[str]):
@@ -304,7 +350,8 @@ def _token_scan(source: Path, report: Report, defined: set[str]):
         report.add(["c64"], "error", f"{source.name}: floating point (cc65 has none)")
 
 
-def check(sources: list[Path], entry_prefix: str, include_dirs: list[Path] | None = None) -> Report:
+def check(sources: list[Path], entry_prefix: str, include_dirs: list[Path] | None = None,
+          audio_bytes: int = 0) -> Report:
     report = Report()
     api = supported_api()
     defined: set[str] = set()
@@ -314,6 +361,7 @@ def check(sources: list[Path], entry_prefix: str, include_dirs: list[Path] | Non
             incs.append(s.parent)
     incs.append(RUNTIME / "include")
     static = {"c64": 0, "amiga": 0}
+    nodes = 0
     with tempfile.TemporaryDirectory() as tmp:
         for s in sources:
             try:
@@ -326,6 +374,7 @@ def check(sources: list[Path], entry_prefix: str, include_dirs: list[Path] | Non
                 _token_scan(s, report, defined)
                 continue
             defined |= scan.defined
+            nodes += scan.code_nodes
             for name, n in scan.calls.items():
                 report.used_api[name] = report.used_api.get(name, 0) + n
             for name in scan.refs:
@@ -356,7 +405,24 @@ def check(sources: list[Path], entry_prefix: str, include_dirs: list[Path] | Non
     for kind in ("init", "update", "draw"):
         if f"{entry_prefix}_{kind}" not in defined:
             report.add(ALL_TARGETS, "error", f"missing entry point {entry_prefix}_{kind}()")
-    if static["c64"] > C64_DATA_LIMIT:
+    if report.parsed:
+        est = c64_estimate(report.used_api, nodes, static["c64"], audio_bytes)
+        report.c64_estimate = est
+        over = est["total"] - est["budget"]
+        parts = (f"runtime {est['runtime']} + game code ~{est['code']} + static data {est['static']}"
+                 f" + cc65 library ~{est['libc']}" + (f" + audio {est['audio']}" if est["audio"] else ""))
+        if over > C64_FIT_MARGIN:
+            report.add(["c64"], "error",
+                       f"needs about {est['total']} bytes below $7800 but {est['budget']} are free "
+                       f"({parts}): about {over} bytes too many")
+        elif over > -C64_FIT_MARGIN:
+            report.add(["c64"], "warning",
+                       f"needs about {est['total']} of {est['budget']} bytes below $7800 ({parts}): "
+                       "it may not fit")
+        for seg, n in est["high"].items():
+            if n > est["high_limits"][seg]:
+                report.add(["c64"], "error", f"{seg} needs {n} bytes, {est['high_limits'][seg]} available")
+    elif static["c64"] > C64_DATA_LIMIT:
         report.add(["c64"], "error",
                    f"about {static['c64']} bytes of static data: more than the C64 RAM build holds "
                    f"(about {C64_DATA_LIMIT})")

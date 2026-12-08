@@ -21,4 +21,4 @@ packages = ["prg32retro"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-prg32retro = ["runtime/*/*"]
+prg32retro = ["runtime/*/*", "c64_sizes.json"]

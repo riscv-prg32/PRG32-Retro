@@ -148,6 +148,30 @@ class TestC99Gaps(unittest.TestCase):
 
 
 class TestChecker(unittest.TestCase):
+    def test_c64_fit_estimate(self):
+        report = checker.check([DATA / "demo" / "game.c"], "demo")
+        est = report.c64_estimate
+        self.assertLess(est["total"], est["budget"])
+        self.assertEqual(est["total"], est["runtime"] + est["code"] + est["static"] + est["libc"])
+        self.assertGreater(est["code"], 0)
+
+    def test_c64_estimate_follows_module_needs(self):
+        est = checker.c64_estimate({"prg32_score_submit": 1}, 0, 0)
+        self.assertIn("prg32_score", est["modules"])
+        self.assertIn("c64_store", est["modules"])       # needed by the score module
+        big = checker.c64_estimate({"prg32_tile_define": 1, "prg32_audio_init": 1}, 1000, 0)
+        self.assertGreater(big["total"], big["budget"])
+
+    def test_c64_too_big_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "game.c"
+            src.write_text('#include "prg32.h"\nstatic unsigned char big[12000];\n'
+                           "void g_init(void) { big[0] = 1; }\nvoid g_update(void) {}\n"
+                           "void g_draw(void) { prg32_gfx_clear(big[0]); }\n")
+            report = checker.check([src], "g")
+        self.assertFalse(report.ok("c64"))
+        self.assertTrue(report.ok("amiga"))
+
     def test_supported_game(self):
         report = checker.check([DATA / "demo" / "game.c"], "demo")
         self.assertTrue(report.ok("c64"))

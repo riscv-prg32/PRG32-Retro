@@ -66,6 +66,8 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Record the environment
         run: docker compose run --rm -T dev PRG32-retro doctor | tee environment.txt
+      - name: C64 size table gate
+        run: docker compose run --rm -T dev python3 tools/c64_sizes.py --check
       - name: Verify
         run: docker compose run --rm -T verify
       - name: Upload artefacts
