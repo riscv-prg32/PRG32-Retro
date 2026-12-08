@@ -4,7 +4,8 @@
 The C sources are compiled with any m68k ELF gcc (m68k-elf-, m68k-linux-gnu-, ...) for the 68000 (int is
 32 bits, as on RISC-V), linked at address 0 with --emit-relocs, and the
 absolute 32-bit relocations are turned into a HUNK_RELOC32 table or the
-bootblock's own table. Everything lives in one chip-RAM block.
+bootblock's own table. Code, data and bss load into any memory (fast RAM when
+present); the runtime allocates the chip RAM the custom chips read (CHIP_BYTES).
 """
 from __future__ import annotations
 
@@ -20,6 +21,17 @@ from .project import Project
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 ADF_SIZE = 80 * 2 * 11 * 512
+# two 5-plane 320x200 screens, copper list, Paula waveforms and sample pool
+# (keep in step with rt_chip_bytes in runtime/amiga/amiga.c)
+CHIP_BYTES = 2 * 40000 + 8 + 128 + 256 + 8 + 32768
+# What a 512 KB chip-only machine (A500/A1000/A2000 without expansion) has
+# free after Kickstart 1.3 boots from floppy: about 430 KB; leave a margin.
+FREE_512K = 400 * 1024
+
+
+def fits_512k(image: int, bss: int) -> bool:
+    """Whether the program and its chip buffers fit a 512 KB chip-only machine."""
+    return image + bss + CHIP_BYTES <= FREE_512K
 
 R_68K_NONE, R_68K_32 = 0, 1
 R_68K_PC = {4, 5, 6}    # PC-relative: position independent already
@@ -129,7 +141,7 @@ def write_hunk(path: Path, image: bytes, bss: int, relocs: list[int]):
     total_longs = (len(code) + bss + 3) // 4
     out = bytearray()
     out += struct.pack(">IIIII", 0x3F3, 0, 1, 0, 0)
-    out += struct.pack(">I", total_longs | 0x40000000)      # MEMF_CHIP
+    out += struct.pack(">I", total_longs)    # MEMF_ANY: crt0 allocates the chip RAM it needs
     out += struct.pack(">II", 0x3E9, len(code) // 4) + code
     if relocs:
         out += struct.pack(">III", 0x3EC, len(relocs), 0)
@@ -197,4 +209,9 @@ def memory_summary(work: Path) -> str:
     if not info:
         return ""
     image, bss, nrel = info
-    return f"{image} bytes code+data, {bss} bytes bss incl. two 40000-byte screens, {nrel} relocations, chip RAM"
+    need = image + bss + CHIP_BYTES
+    return (f"{image} bytes code+data, {bss} bytes bss, {nrel} relocations, in any RAM; "
+            f"plus {CHIP_BYTES} bytes of chip RAM (screens, copper list, audio); "
+            f"{need // 1024} KB in all: " +
+            ("fits a 512 KB chip-only Amiga" if fits_512k(image, bss) else
+             "needs more than a 512 KB chip-only Amiga (1 MB, or fast RAM)"))

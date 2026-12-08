@@ -91,8 +91,25 @@ extern void rt_level2(void);
 extern void rt_ignore_int(void);
 extern void rt_return_to_os(void);
 
-static uint8_t screens[2][BUF_BYTES] __attribute__((aligned(8)));
-static uint16_t copper[4] __attribute__((aligned(4)));
+/* Everything a DMA channel reads (bitplanes, the copper list, Paula's
+ * waveforms and sample pool) lives in one chip RAM block that crt0 allocates
+ * from exec before the takeover; code, data and bss go wherever the loader put
+ * them, which is fast RAM when the machine has some (finding: chip/fast split).
+ * A 512 KB chip-only machine gets everything in chip RAM, as before. */
+#define POOL 32768u
+#define CHIP_COPPER (2u * BUF_BYTES)
+#define CHIP_WAVES (CHIP_COPPER + 8u)
+#define CHIP_NOISE (CHIP_WAVES + 4u * 32u)
+#define CHIP_SILENCE (CHIP_NOISE + 256u)
+#define CHIP_POOL (CHIP_SILENCE + 8u)
+const uint32_t rt_chip_bytes = CHIP_POOL + POOL;
+extern uint8_t *rt_chip_keep;
+/* Chip RAM ends at 2 MB; fast RAM (Zorro, CPU card, A500 "slow" RAM at
+ * $C00000) is above it and invisible to the custom chips. */
+#define IN_CHIP(p) ((uint32_t)(p) < 0x200000u)
+
+static uint8_t (*screens)[BUF_BYTES];
+static uint16_t *copper;
 
 static uint8_t back;                 /* buffer being drawn */
 static uint8_t *bp;                  /* its first plane */
@@ -552,11 +569,10 @@ int rt_mouse(int16_t *dx, int16_t *dy, uint8_t *buttons) {
 /* ---- Sound: Paula ---- */
 
 const uint8_t rt_voice_count = 4;
-static int8_t waves[4][32] __attribute__((aligned(4)));  /* pulse, triangle, saw, (noise) */
-static int8_t noise[256] __attribute__((aligned(4)));
-static int8_t silence[4] __attribute__((aligned(4)));
-#define POOL 32768u
-static int8_t pool[POOL] __attribute__((aligned(4)));
+static int8_t (*waves)[32];          /* pulse, triangle, saw, (noise) */
+static int8_t *noise;
+static int8_t *silence;
+static int8_t *pool;
 static uint32_t pool_used;
 static struct {
     const uint8_t *src;
@@ -625,12 +641,13 @@ void rt_voice_tone(uint8_t v, uint32_t hz, uint8_t wave, uint8_t vol, int8_t pan
     paula_start(v, w, len, w, len, period_for(rate), vol, ms);
 }
 
-/* PCM in Paula's format: signed 8-bit at an even address. Other formats,
- * and odd addresses, are converted once into a chip RAM pool. */
+/* PCM in Paula's format: signed 8-bit at an even chip RAM address. Other
+ * formats, odd addresses and samples in fast RAM are converted (copied) once
+ * into a chip RAM pool. */
 static const int8_t *as_paula(const uint8_t *data, uint32_t len, uint8_t fmt) {
     uint32_t i, n;
     int8_t *d;
-    if (fmt == 1 && !((uint32_t)data & 1u)) return (const int8_t *)data;
+    if (fmt == 1 && !((uint32_t)data & 1u) && IN_CHIP(data)) return (const int8_t *)data;
     for (i = 0; i < 16; ++i)
         if (conv[i].src == data && conv[i].len == len && conv[i].fmt == fmt) return conv[i].dst;
     n = (len + 1u) & ~1u;
@@ -731,6 +748,12 @@ void rt_hw_init(void) {
     int i;
     void **vectors = (void **)rt_vbr;
     uint32_t seed = 0x1234567u;
+    screens = (uint8_t (*)[BUF_BYTES])rt_chip_keep;
+    copper = (uint16_t *)(rt_chip_keep + CHIP_COPPER);
+    waves = (int8_t (*)[32])(rt_chip_keep + CHIP_WAVES);
+    noise = (int8_t *)(rt_chip_keep + CHIP_NOISE);
+    silence = (int8_t *)(rt_chip_keep + CHIP_SILENCE);
+    pool = (int8_t *)(rt_chip_keep + CHIP_POOL);
     pal_system = *((volatile uint8_t *)rt_sysbase + 530) != 60;   /* VBlankFrequency */
 
     os_intena = REG16(INTENAR);

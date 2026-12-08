@@ -445,7 +445,10 @@ class TestInEmulator(unittest.TestCase):
 
     @unittest.skipUnless(HAVE_M68K, "no m68k gcc")
     def test_amiga_recolour_persistence_and_sprite_cache(self):
-        """Assessment A6, A7, A19 on the Amiga (A500, AROS ROM)."""
+        """Assessment A6, A7, A19 on the Amiga (A500, AROS ROM), in three memory
+        layouts (brief 4.3): the A500's 512 KB chip + 512 KB slow RAM, 1 MB of
+        chip RAM alone, and 1 MB chip + 2 MB fast RAM, where the program loads
+        into fast RAM and only the screens, copper list and audio are in chip."""
         import shutil
         import subprocess
         roms = self.ROMS.parent / "amiga"
@@ -455,10 +458,40 @@ class TestInEmulator(unittest.TestCase):
             proj = project.load(HERE / "carts" / "retro", Path(tmp) / "w")
             adf = [f for f in target_amiga.build(proj, Path(tmp) / "w" / "amiga", Path(tmp) / "out")
                    if f.suffix == ".adf"][0]
-            png = Path(tmp) / "amiga.png"
-            subprocess.run([sys.executable, str(ROOT / "tools" / "screenshot.py"), str(adf), str(png),
-                            "--roms", str(roms), "--seconds", "30"], check=True, stdout=subprocess.DEVNULL)
-            self.assert_retro_probe(png, 256)
+            for name, opts in (("a500", []),
+                               ("chip", ["--chip_memory=1024", "--slow_memory=0"]),
+                               ("fast", ["--chip_memory=1024", "--slow_memory=0", "--fast_memory=2048"])):
+                with self.subTest(memory=name):
+                    png = Path(tmp) / f"amiga-{name}.png"
+                    subprocess.run([sys.executable, str(ROOT / "tools" / "screenshot.py"), str(adf), str(png),
+                                    "--roms", str(roms), "--seconds", "30", *[f"--uae={o}" for o in opts]],
+                                   check=True, stdout=subprocess.DEVNULL)
+                    self.assert_retro_probe(png, 256)
+
+    def test_amiga_512k_budget(self):
+        """Brief 4.3: the 512 KB chip-only estimate."""
+        self.assertTrue(target_amiga.fits_512k(60000, 30000))
+        self.assertFalse(target_amiga.fits_512k(300000, 0))
+
+    @unittest.skipUnless(HAVE_M68K, "no m68k gcc")
+    def test_amiga_program_loads_into_fast_ram(self):
+        """Brief 4.3: with fast RAM present the program (bootblock and AmigaDOS
+        LoadSeg alike) is placed there; without it, in chip RAM."""
+        import shutil
+        import subprocess
+        roms = self.ROMS.parent / "amiga"
+        if not shutil.which("fs-uae") or not (roms / "aros-amiga-m68k-rom.bin").exists():
+            self.skipTest("needs FS-UAE and the AROS ROM (the pinned image has both)")
+        with tempfile.TemporaryDirectory() as tmp:
+            adf = [f for f in self.amiga_build("where", tmp) if f.suffix == ".adf"][0]
+            for fast, colour in ((True, "green"), (False, "red")):
+                png = Path(tmp) / f"where-{fast}.png"
+                opts = ["--chip_memory=1024", "--slow_memory=0"] + (["--fast_memory=2048"] if fast else [])
+                subprocess.run([sys.executable, str(ROOT / "tools" / "screenshot.py"), str(adf), str(png),
+                                "--roms", str(roms), "--seconds", "25", *[f"--uae={o}" for o in opts]],
+                               check=True, stdout=subprocess.DEVNULL)
+                c = self.colours(png)
+                self.assertGreater(c.get(colour, 0), 20000, (fast, c))
 
     def uae_session(self, media, actions, boot_seconds=20):
         """Run FS-UAE (A500, AROS ROM) under Xvfb on media (--floppy_drive_0=... or

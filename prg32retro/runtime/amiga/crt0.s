@@ -1,6 +1,7 @@
 | PRG32-retro Amiga start-up, level 3 interrupt stub and 68000 integer helpers
 | (GNU as, m68k). The program is linked at address 0 and relocated by the
-| loader (AmigaDOS LoadSeg or the PRG32-retro bootblock), and lives in chip RAM.
+| loader (AmigaDOS LoadSeg or the PRG32-retro bootblock) into any memory, fast
+| RAM included; what the custom chips read is allocated here in chip RAM.
 
         .section .text.start,"ax"
         .globl  _start
@@ -16,7 +17,16 @@ _start:
         lea     gfxname(%pc),%a1
         jsr     -408(%a6)               | OldOpenLibrary("graphics.library")
         move.l  %d0,rt_gfxbase_keep
-        jsr     -150(%a6)               | SuperState(): supervisor mode
+        move.l  rt_chip_bytes,%d0       | screens, copper list, audio
+        move.l  #0x10002,%d1            | MEMF_CHIP | MEMF_CLEAR
+        jsr     -198(%a6)               | AllocMem
+        move.l  %d0,rt_chip_keep
+        bne.s   5f
+        move.l  rt_gfxbase_keep,%a1
+        jsr     -414(%a6)               | CloseLibrary
+        moveq   #20,%d0                 | RETURN_FAIL: not enough chip RAM
+        rts
+5:      jsr     -150(%a6)               | SuperState(): supervisor mode
         move.l  %d0,rt_os_ssp_keep
         move.w  #0x2700,%sr             | no interrupts while we set up
         lea     rt_stack_top,%sp
@@ -59,6 +69,9 @@ rt_return_to_os:
         move.l  %a6,%a1
         move.l  rt_sysbase_keep,%a6
         jsr     -414(%a6)               | CloseLibrary(graphics)
+        move.l  rt_chip_keep,%a1
+        move.l  rt_chip_bytes,%d0
+        jsr     -210(%a6)               | FreeMem
         moveq   #0,%d0
         rts
 
@@ -211,7 +224,9 @@ __modsi3:
         rts
 
         .data
-        .globl  rt_sysbase, rt_from_os_keep
+        .globl  rt_sysbase, rt_from_os_keep, rt_chip_keep
+rt_chip_keep:
+        .long   0
 rt_sysbase_keep:
         .long   0
 rt_gfxbase_keep:

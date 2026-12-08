@@ -94,7 +94,7 @@ def shot_c64(prg: Path, out: Path, roms: Path | None, cycles: int, video: str = 
 
 
 def shot_amiga(adf: Path, out: Path, roms: Path | None, seconds: float, model: str,
-               video: str = "pal") -> bool:
+               video: str = "pal", uae_options: list[str] | None = None) -> bool:
     try:
         from PIL import ImageGrab
     except ImportError:
@@ -106,7 +106,7 @@ def shot_amiga(adf: Path, out: Path, roms: Path | None, seconds: float, model: s
         cmd = [uae, f"--amiga_model={model}", f"--floppy_drive_0={adf.resolve()}",
                "--floppy_drive_speed=0", "--audio_driver=null", "--fullscreen=0",
                "--window_width=1024", "--window_height=768", f"--base_dir={home}",
-               f"--ntsc_mode={1 if video == 'ntsc' else 0}"]
+               f"--ntsc_mode={1 if video == 'ntsc' else 0}", *(uae_options or [])]
         if roms:
             aros = roms / "aros-amiga-m68k-rom.bin"
             if aros.exists():
@@ -144,12 +144,14 @@ def main() -> int:
     ap.add_argument("--cycles", type=int, default=15_000_000, help="C64: cycles to run (default 15M)")
     ap.add_argument("--seconds", type=float, default=25, help="Amiga: seconds to run (default 25)")
     ap.add_argument("--model", default="A500", help="Amiga: FS-UAE model (default A500)")
+    ap.add_argument("--uae", action="append", default=[], metavar="OPTION",
+                    help="Amiga: extra FS-UAE option, e.g. --uae=--fast_memory=2048 (repeatable)")
     ap.add_argument("--video", choices=["pal", "ntsc"], default="pal", help="video standard (brief 6.9)")
     a = ap.parse_args()
     image, out = Path(a.image), Path(a.out).resolve()
     roms = Path(a.roms) if a.roms else None
     if image.suffix.lower() == ".adf":
-        ok = shot_amiga(image, out, roms, a.seconds, a.model, a.video)
+        ok = shot_amiga(image, out, roms, a.seconds, a.model, a.video, a.uae)
     else:
         ok = shot_c64(image, out, roms, a.cycles, a.video)
     print(out if ok else "no screenshot was saved")
