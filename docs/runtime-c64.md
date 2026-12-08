@@ -137,6 +137,13 @@ Callers are unchanged: they call `_f` as before. Banked code calling a
 non-banked function in RAM goes through an `_x__off` stub. The stub turns
 the cartridge off, so the RAM under `$8000–$9FFF` (screen 0 and the cell
 tables) is visible again, makes the call, and turns the cartridge back on.
+The rewrite must also catch a call that shares its line with a label
+(`L09F8: jsr _prg32_gfx_rect`, which cc65 writes for a branch target).
+Missing that case let blackjack's flash code enter the drawing core with
+the cartridge still on. `c64_first_draw` then read the cell-list pointers
+from ROM, and its `memcpy` ran into the `$DE00` I/O page. That write put
+the EasyFlash into Ultimax mode and the program crashed
+(`test_bank_module_labelled_call`).
 Functions are packed first-fit decreasing from bank 3. A single function
 larger than 8 KB cannot be banked, and the build says so.
 

@@ -51,7 +51,9 @@ STUB_BYTES = 21              # one far stub (and one off stub)
 
 PROC = re.compile(r"^\.proc\s+(_\w+)\s*:\s*near\s*$")
 CODE_SEG = re.compile(r'^\.segment\s+"CODE"\s*$')
-CALL = re.compile(r"^(\s+)(jsr|jmp)(\s+)(_\w+)\s*$")
+# A call, possibly on the same line as a label ("L09F8:\tjsr _f", which cc65
+# writes for a branch target).
+CALL = re.compile(r"^(\s*(?:[\w@]+:)?\s+)(jsr|jmp)(\s+)(_\w+)\s*$")
 
 
 class CartError(Exception):

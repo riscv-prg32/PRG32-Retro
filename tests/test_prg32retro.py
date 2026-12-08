@@ -315,6 +315,17 @@ L0002:\t.res\t1,$00
         self.assertIn('.segment\t"BSS"', out)
         self.assertIn('.segment\t"RODATA"', out)
 
+    def test_bank_module_labelled_call(self):
+        """cc65 writes a branch target on the call's line ("L09F8: jsr _f").
+        Such a call from flash must still go through _f__off, or the RAM code
+        runs with the cartridge over $8000-$9FFF (blackjack-c64.crt crashed)."""
+        from prg32retro import c64_cart as cc
+        asm = self.ASM.replace("\tjsr     _helper\n", "L0009:\tjsr     _rt_rect\n@a:\tjmp     _rt_rect\n")
+        out, _, offs = cc.bank_module(asm, "7", {"_helper", "_g_draw"})
+        self.assertEqual(offs, {"_prg32_gfx_clear", "_rt_rect"})
+        self.assertIn("L0009:\tjsr     _rt_rect__off\n", out)
+        self.assertIn("@a:\tjmp     _rt_rect__off\n", out)
+
     def test_pack(self):
         from prg32retro import c64_cart as cc
         where = cc.pack({"a": 5000, "b": 4000, "c": 3000, "d": 100})
