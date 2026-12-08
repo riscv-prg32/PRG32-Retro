@@ -6,7 +6,8 @@
     ... [--video ntsc]       (both machines; PAL is the default)
 
 C64: VICE (x64sc) saves the screenshot itself (-exitscreenshot), on any
-system. ROMDIR holds kernal, basic and chargen images; the file names of the
+system. A .d64 is booted from the disk (LOAD"*",8,1) through VICE's IEC
+device emulation, which needs no 1541 ROM. ROMDIR holds kernal, basic and chargen images; the file names of the
 free Open ROMs (kernal_generic.rom, ...) and of VICE's own (kernal, basic,
 chargen) are both recognised. Without ROMDIR VICE uses its installed ROMs.
 
@@ -69,6 +70,11 @@ def shot_c64(prg: Path, out: Path, roms: Path | None, cycles: int, video: str = 
     cmd = [vice, "-default", "-warp", "-sounddev", "dummy", "-autostartprgmode", "1",
            "-autostart", str(prg), "-limitcycles", str(cycles), "-exitscreenshot", str(out)]
     cmd[2:2] = ["-ntsc" if video == "ntsc" else "-pal"]
+    if prg.suffix.lower() == ".d64":
+        # Boot from the disk image with LOAD"*",8,1 (brief 6.15). VICE's IEC-level
+        # device emulation needs neither the 1541 DOS ROM nor KERNAL traps, so
+        # the free Open ROMs boot it as well as the original KERNAL does.
+        cmd[2:2] = ["+drive8truedrive", "+virtualdev8", "-iecdevice8"]
     if roms:
         for opt, names in (("-kernal", ["kernal_generic.rom", "kernal", "kernal.rom"]),
                            ("-basic", ["basic_generic.rom", "basic", "basic.rom"]),

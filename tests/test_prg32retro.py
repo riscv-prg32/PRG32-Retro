@@ -353,8 +353,8 @@ class TestDefects(unittest.TestCase):
                 self.assertGreaterEqual(body.count('"php"'), body.count('"sei"'), f"{src.name}:{name}")
 
 
-class TestNTSC(unittest.TestCase):
-    """Brief 6.9: the C64 clock on PAL and NTSC, in VICE with the free Open ROMs."""
+class TestInEmulator(unittest.TestCase):
+    """In VICE with the free Open ROMs: the clock on PAL and NTSC (6.9), disk boot (6.15)."""
 
     ROMS = Path(os.environ.get("PRG32_OPEN_ROMS", "/opt/roms")) / "c64"
 
@@ -372,6 +372,28 @@ class TestNTSC(unittest.TestCase):
             for video in ("pal", "ntsc"):
                 ok, text = clock_check.check(prg, self.ROMS, video)
                 self.assertTrue(ok, text)
+
+    @unittest.skipUnless(HAVE_CC65, "no cc65")
+    def test_d64_boots_from_disk(self):
+        """Brief 6.15: the .d64 loads and runs with the free ROMs, no 1541 ROM."""
+        import shutil
+        import subprocess
+        if not shutil.which("x64sc") or not (self.ROMS / "kernal_generic.rom").exists():
+            self.skipTest("needs VICE and the Open ROMs (the pinned image has both)")
+        sys.path.insert(0, str(ROOT / "tools"))
+        import clock_check
+        from prg32retro import target_c64
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = project.load(HERE / "carts" / "clock", Path(tmp) / "w")
+            d64 = [f for f in target_c64.build(proj, Path(tmp) / "w" / "c64", Path(tmp) / "out")
+                   if f.suffix == ".d64"][0]
+            png = Path(tmp) / "boot.png"
+            subprocess.run([sys.executable, str(ROOT / "tools" / "screenshot.py"), str(d64), str(png),
+                            "--roms", str(self.ROMS), "--cycles", "60000000"], check=True,
+                           stdout=subprocess.DEVNULL)
+            values = clock_check.decode(png)
+        self.assertGreaterEqual(len(values), 2, "the probe is not on screen: the disk did not boot")
+        self.assertGreater(values[1], 0)
 
 
 class TestBuilds(unittest.TestCase):
