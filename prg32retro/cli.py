@@ -26,6 +26,18 @@ def _load(args, work):
                         name=args.name, sdk=Path(args.sdk) if args.sdk else None)
 
 
+def _check(proj):
+    """The AST check of the project's C; recompiled RISC-V code is checked by the recompiler."""
+    if proj.kind in ("asm", "prg32"):
+        report = checker.Report()
+        for note in proj.notes:
+            report.add(checker.ALL_TARGETS, "warning", note)
+        report.add(["c64"], "warning", "recompiled RISC-V code runs far below 30 fps on the 6510 "
+                                       "and needs its image in RAM; prefer the C source")
+        return report
+    return checker.check(proj.sources, proj.entry_prefix)
+
+
 def cmd_check(args) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         try:
@@ -33,7 +45,7 @@ def cmd_check(args) -> int:
         except projmod.ProjectError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 2
-        report = checker.check(proj.sources, proj.entry_prefix)
+        report = _check(proj)
         print(f"{proj.name}: entry prefix '{proj.entry_prefix}', "
               f"{len(proj.sources)} source file(s)")
         print(checker.format_report(report))
@@ -51,7 +63,7 @@ def cmd_build(args) -> int:
         except projmod.ProjectError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 2
-        report = checker.check(proj.sources, proj.entry_prefix)
+        report = _check(proj)
         for t in targets:
             findings = report.findings[t]
             for f in findings:
@@ -75,6 +87,8 @@ def cmd_build(args) -> int:
 def _audio_block(args, proj):
     if getattr(args, "audio_block", None):
         return Path(args.audio_block).read_bytes()
+    if getattr(proj, "audio_block", None):
+        return proj.audio_block
     base = Path(args.project).resolve()
     return runtime_build.find_audio_block(base if base.is_dir() else base.parent)
 

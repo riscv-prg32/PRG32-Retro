@@ -5,6 +5,7 @@ with (docs/evaluation.md)."""
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -38,7 +39,8 @@ def build(project: Project, work: Path, dist: Path, audio_block: bytes | None = 
     inc = ["-I", str(rb.INCLUDE), "-I", str(rb.COMMON)]
     for s in project.sources:
         inc += ["-I", str(s.parent)]
-    cmd = [cc, *CFLAGS, *inc, *rb.entry_defines(project.entry_prefix), *defines,
+    extra = shlex.split(os.environ.get("PRG32_HOST_CFLAGS", ""))   # e.g. -g -fsanitize=address
+    cmd = [cc, *CFLAGS, *extra, *inc, *rb.entry_defines(project.entry_prefix), *defines,
            *map(str, project.sources), *map(str, extra_sources),
            *map(str, rb.common_sources()), str(rb.RUNTIME / "host" / "host.c"), str(config),
            "-o", str(exe)]

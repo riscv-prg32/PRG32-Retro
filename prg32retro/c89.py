@@ -113,11 +113,11 @@ def source_label(source: Path) -> str:
 
 
 def preprocess(source: Path, include_dirs: list, work: Path, defines: list,
-               headers: dict | None = None, header_dir: str = "c89include") -> str:
+               headers: dict | None = None, header_dir: str = "c89include", cc65: bool = True) -> str:
     """Preprocess with pcpp (pure Python): the same result on every system."""
     fake = _fake_include_dir(work, headers, header_dir)
     pp = _Preprocessor()
-    for name in ("__STDC__ 1", "__STDC_VERSION__ 199901L", "__CC65__ 1"):
+    for name in ("__STDC__ 1", "__STDC_VERSION__ 199901L") + (("__CC65__ 1",) if cc65 else ()):
         pp.define(name)
     for d in [fake, *include_dirs]:
         pp.add_path(Path(d).resolve().as_posix())

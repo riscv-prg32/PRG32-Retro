@@ -20,8 +20,9 @@ class Project:
     name: str
     sources: list[Path]
     entry_prefix: str
-    kind: str = "c"                 # c | python
+    kind: str = "c"                 # c | python | asm | prg32
     notes: list[str] = field(default_factory=list)
+    audio_block: bytes | None = None   # AUD0 block carried by a .prg32 cartridge
 
 
 def _entry_prefixes(text: str) -> set[str]:
@@ -56,10 +57,13 @@ def load(path: Path, work: Path, entry_prefix: str | None = None, name: str | No
             if not sources and (path / sub).is_dir():
                 sources = sorted((path / sub).glob("*.c"))
         if not sources:
+            carts = sorted(path.glob("*.prg32"))
             pys = sorted(path.glob("*.py"))
             asm = sorted(list(path.glob("*.S")) + list(path.glob("*.s")))
             if pys:
                 path = pys[0]
+            elif carts and not asm:
+                path = carts[0]
             elif asm:
                 path = asm[0]
             else:
@@ -69,9 +73,13 @@ def load(path: Path, work: Path, entry_prefix: str | None = None, name: str | No
             kind = "python"
             sources = [_python_to_c(path, work, sdk)]
         elif path.suffix in (".S", ".s"):
-            raise ProjectError(
-                f"{path.name} is RISC-V assembly. Assembly cartridges are not supported yet: "
-                "the planned 'lift' step will translate them to C first.")
+            kind = "asm"
+            src, notes = _asm_to_c(path, work, entry_prefix)
+            sources, entry_prefix = [src], RV_PREFIX
+        elif path.suffix == ".prg32":
+            kind = "prg32"
+            src, notes, audio = _prg32_to_c(path, work)
+            sources, entry_prefix = [src], RV_PREFIX
         else:
             sources = [path]
             # Other .c files next to it belong to the same cartridge.
@@ -87,9 +95,47 @@ def load(path: Path, work: Path, entry_prefix: str | None = None, name: str | No
                 (", ".join(sorted(prefixes)) or "no <prefix>_init/_update/_draw functions") +
                 "; pass --entry-prefix")
         entry_prefix = prefixes.pop()
+    if name is None and path.is_file() and path.suffix == ".prg32":
+        name = path.stem
     if name is None:
         base = path if path.is_dir() else path.parent
         generic = ("c", "src", "python", "py", "asm", "graphics", "ascii")
         name = base.name if base.name not in generic else base.parent.name
     name = re.sub(r"[^A-Za-z0-9_-]+", "_", name).strip("_") or "game"
-    return Project(name=name, sources=sources, entry_prefix=entry_prefix, kind=kind)
+    proj = Project(name=name, sources=sources, entry_prefix=entry_prefix, kind=kind)
+    if kind in ("asm", "prg32"):
+        proj.notes = notes
+    if kind == "prg32":
+        proj.audio_block = audio
+    return proj
+
+
+RV_PREFIX = "rvgame"
+
+
+def _prg32_to_c(path: Path, work: Path):
+    from .rv import prg32file, recomp
+    try:
+        cart = prg32file.read(path)
+        text, prog = recomp.recompile(cart.image, RV_PREFIX)
+    except (prg32file.CartridgeError, recomp.RecompileError) as exc:
+        raise ProjectError(f"{path.name}: {exc}") from exc
+    work.mkdir(parents=True, exist_ok=True)
+    out = work / "rvgame.c"
+    out.write_text(text, encoding="utf-8")
+    notes = [f"recompiled {len(prog.code)} RV32IMAC instructions, {len(prog.imports)} ABI imports"]
+    return out, notes, cart.audio_block
+
+
+def _asm_to_c(path: Path, work: Path, entry_prefix: str | None):
+    from .rv import asm, recomp
+    try:
+        img = asm.assemble_file(path, entry_prefix)
+        text, prog = recomp.recompile(img, RV_PREFIX)
+    except (asm.AsmError, recomp.RecompileError) as exc:
+        raise ProjectError(f"{path.name}: {exc}") from exc
+    work.mkdir(parents=True, exist_ok=True)
+    out = work / "rvgame.c"
+    out.write_text(text, encoding="utf-8")
+    notes = [f"lifted {len(prog.code)} RV32IMAC instructions, {len(prog.imports)} ABI imports"]
+    return out, notes

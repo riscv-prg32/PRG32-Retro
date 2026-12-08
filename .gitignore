@@ -227,3 +227,4 @@ artifacts/
 roms-user/*
 !roms-user/README.md
 corpus-checkout/
+.rvtmp/

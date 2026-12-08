@@ -144,13 +144,18 @@ class TestProject(unittest.TestCase):
             proj = project.load(DATA / "demo" / "game.c", Path(tmp))
         self.assertEqual(proj.entry_prefix, "demo")
 
-    def test_assembly_is_refused_clearly(self):
+    def test_assembly_without_entry_points_is_refused_clearly(self):
         with tempfile.TemporaryDirectory() as tmp:
             s = Path(tmp) / "game.S"
             s.write_text("ret\n", encoding="utf-8")
             with self.assertRaises(project.ProjectError) as ctx:
                 project.load(s, Path(tmp))
-        self.assertIn("assembly", str(ctx.exception))
+        self.assertIn("entry points", str(ctx.exception))
+
+    def test_assembly_is_lifted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = project.load(HERE / "carts" / "rvsem" / "sem.S", Path(tmp))
+        self.assertEqual((proj.kind, proj.entry_prefix), ("asm", "rvgame"))
 
 
 class TestD64(unittest.TestCase):
