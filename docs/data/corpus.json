@@ -1,0 +1,578 @@
+{
+ "rows": [
+  {
+   "project": "asteroids",
+   "category": "game-c",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "breakout",
+   "category": "game-c",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "frogger",
+   "category": "game-c",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "pacman",
+   "category": "game-c",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "platformer",
+   "category": "game-c",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "pong",
+   "category": "game-c",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "prg32_bounce",
+   "category": "game-c",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "raycaster",
+   "category": "game-c",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "space_invaders",
+   "category": "game-c",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "tetris",
+   "category": "game-c",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "wing_commander",
+   "category": "game-c",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "pong_py",
+   "category": "game-python",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "asteroids_ascii",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "asteroids_graphics",
+   "category": "game-asm",
+   "c64": "skipped",
+   "c64_cause": "a function larger than an 8 KB flash bank",
+   "amiga": "built"
+  },
+  {
+   "project": "breakout_ascii",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "breakout_graphics",
+   "category": "game-asm",
+   "c64": "skipped",
+   "c64_cause": "a function larger than an 8 KB flash bank",
+   "amiga": "built"
+  },
+  {
+   "project": "frogger_ascii",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "frogger_graphics",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "pacman_ascii",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "pacman_graphics",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "platformer_ascii",
+   "category": "game-asm",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "platformer_graphics",
+   "category": "game-asm",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "pong_ascii",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "pong_graphics",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "prg32_bounce_ascii",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "prg32_bounce_graphics",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "raycaster_ascii",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "raycaster_graphics",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "space_invaders_ascii",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "space_invaders_graphics",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "tetris_ascii",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "tetris_graphics",
+   "category": "game-asm",
+   "c64": "skipped",
+   "c64_cause": "a function larger than an 8 KB flash bank",
+   "amiga": "built"
+  },
+  {
+   "project": "wing_commander_ascii",
+   "category": "game-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "wing_commander_graphics",
+   "category": "game-asm",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "animated_sprites",
+   "category": "feature",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "audio_synth",
+   "category": "feature",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "dual_playfield",
+   "category": "feature",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "keyboard_input",
+   "category": "feature",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "random_number",
+   "category": "feature",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "save_data",
+   "category": "feature",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "scrolling_parallax",
+   "category": "feature",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "splash_screen",
+   "category": "feature",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "wifi_setup",
+   "category": "feature",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "animated_sprites_demo",
+   "category": "feature-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "dual_playfield_demo",
+   "category": "feature-asm",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "random_number_demo",
+   "category": "feature-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "scrolling_parallax_demo",
+   "category": "feature-asm",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "splash_screen_demo",
+   "category": "feature-asm",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "audiotest",
+   "category": "cartridge",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "bachdemo",
+   "category": "cartridge",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "blackjack",
+   "category": "cartridge",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "devicedemo",
+   "category": "cartridge",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "moddemo",
+   "category": "cartridge",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "performancetest",
+   "category": "cartridge",
+   "c64": "skipped",
+   "c64_cause": "64-bit integers (cc65 has none)",
+   "amiga": "built"
+  },
+  {
+   "project": "poing",
+   "category": "cartridge",
+   "c64": "skipped",
+   "c64_cause": "64-bit integers (cc65 has none)",
+   "amiga": "built"
+  },
+  {
+   "project": "poingwall",
+   "category": "cartridge",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "crt"
+  },
+  {
+   "project": "blk_asteroids",
+   "category": "blocks",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "blk_breakout",
+   "category": "blocks",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "blk_feature_tour",
+   "category": "blocks",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "blk_hello_blocks",
+   "category": "blocks",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "blk_lemon_catcher",
+   "category": "blocks",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "blk_pong",
+   "category": "blocks",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "blk_snake",
+   "category": "blocks",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "blk_space_invaders",
+   "category": "blocks",
+   "c64": "built",
+   "amiga": "built",
+   "c64_kind": "prg"
+  },
+  {
+   "project": "azzurra-s-pro-tennis-challenge",
+   "category": "featured",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "drumfight-napoli97",
+   "category": "featured",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "entomotheparallelogramforce-napoli2010",
+   "category": "featured",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "galleria2007",
+   "category": "featured",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "outbun-napoli97",
+   "category": "featured",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "sensationalsoccer",
+   "category": "featured",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "spiriti-napoli97",
+   "category": "featured",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "thetrerroteconnection",
+   "category": "featured",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "youhavegotpizza-deluxeedition",
+   "category": "featured",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "azzurra-s-pro-tennis-challenge_prg32",
+   "category": "featured-prg32",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "drumfight-napoli97_prg32",
+   "category": "featured-prg32",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "entomotheparallelogramforce-napoli2010_prg32",
+   "category": "featured-prg32",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "galleria2007_prg32",
+   "category": "featured-prg32",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "outbun-napoli97_prg32",
+   "category": "featured-prg32",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "sensationalsoccer_prg32",
+   "category": "featured-prg32",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "spiriti-napoli97_prg32",
+   "category": "featured-prg32",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "thetrerroteconnection_prg32",
+   "category": "featured-prg32",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  },
+  {
+   "project": "youhavegotpizza-deluxeedition_prg32",
+   "category": "featured-prg32",
+   "c64": "skipped",
+   "c64_cause": "RAM: data and drawing core exceed the C64 even with code in flash",
+   "amiga": "built"
+  }
+ ]
+}

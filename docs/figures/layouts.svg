@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="511.477771pt" height="398.16pt" viewBox="0 0 511.477771 398.16" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>tools/figures.py</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 398.16 
+L 511.477771 398.16 
+L 511.477771 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 12.332085 95.85 
+L 251.277132 95.85 
+L 251.277132 19.658672 
+L 12.332085 19.658672 
+z
+" clip-path="url(#p499f1a09af)" style="fill: #4c72b0; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 251.277132 95.85 
+L 265.332723 95.85 
+L 265.332723 19.658672 
+L 251.277132 19.658672 
+z
+" clip-path="url(#p499f1a09af)" style="fill: #ccb974; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 265.332723 95.85 
+L 504.277771 95.85 
+L 504.277771 19.658672 
+L 265.332723 19.658672 
+z
+" clip-path="url(#p499f1a09af)" style="fill: #4c72b0; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; fill: #ffffff" transform="translate(112.018671 55.766664)">tracks 1-17</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; fill: #ffffff" transform="translate(116.866171 63.605133)">program</text>
+   </g>
+   <g id="text_2">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'" transform="translate(239.699147 55.766664)">18: BAM +</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'" transform="translate(242.648443 63.605133)">directory</text>
+   </g>
+   <g id="text_3">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="384.805247" y="59.685898" transform="rotate(-0 384.805247 59.685898)">tracks 19-35: program (continued)</text>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: start" x="12.332085" y="13.658672" transform="rotate(-0 12.332085 13.658672)">D64 (174848 B, 683 sectors)</text>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_5">
+    <path d="M 12.332085 194.22 
+L 20.641978 194.22 
+L 20.641978 118.028672 
+L 12.332085 118.028672 
+z
+" clip-path="url(#pb7c39e7dce)" style="fill: #ccb974; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 20.641978 194.22 
+L 145.290378 194.22 
+L 145.290378 118.028672 
+L 20.641978 118.028672 
+z
+" clip-path="url(#pb7c39e7dce)" style="fill: #4c72b0; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 145.290378 194.22 
+L 504.277771 194.22 
+L 504.277771 118.028672 
+L 145.290378 118.028672 
+z
+" clip-path="url(#pb7c39e7dce)" style="fill: #e5e5e5; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_5">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'" transform="translate(7.347109 154.136664)">boot-</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'" transform="translate(7.2 161.975133)">block</text>
+   </g>
+   <g id="text_6">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="82.966178" y="158.055898" transform="rotate(-0 82.966178 158.055898)">image + relocation table</text>
+   </g>
+   <g id="text_7">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle" x="324.784075" y="158.055898" transform="rotate(-0 324.784075 158.055898)">unused</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: start" x="12.332085" y="112.028672" transform="rotate(-0 12.332085 112.028672)">ADF (901120 B, 1760 blocks)</text>
+   </g>
+  </g>
+  <g id="axes_3">
+   <g id="patch_8">
+    <path d="M 12.332085 292.59 
+L 53.327558 292.59 
+L 53.327558 216.398672 
+L 12.332085 216.398672 
+z
+" clip-path="url(#p25ff4d5b60)" style="fill: #ccb974; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 53.327558 292.59 
+L 135.318506 292.59 
+L 135.318506 216.398672 
+L 53.327558 216.398672 
+z
+" clip-path="url(#p25ff4d5b60)" style="fill: #4c72b0; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 135.318506 292.59 
+L 340.295876 292.59 
+L 340.295876 216.398672 
+L 135.318506 216.398672 
+z
+" clip-path="url(#p25ff4d5b60)" style="fill: #8172b2; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 340.295876 292.59 
+L 504.277771 292.59 
+L 504.277771 216.398672 
+L 340.295876 216.398672 
+z
+" clip-path="url(#p25ff4d5b60)" style="fill: #e5e5e5; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_9">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'" transform="translate(19.6999 252.506664)">bank 0:</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'" transform="translate(24.952634 260.345133)">boot</text>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; fill: #ffffff" transform="translate(75.88022 252.506664)">banks 1-2:</text>
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; fill: #ffffff" transform="translate(74.60272 260.345133)">RAM image</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="237.807191" y="256.425898" transform="rotate(-0 237.807191 256.425898)">banks 3..n: banked code (ROML)</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle" x="422.286823" y="256.425898" transform="rotate(-0 422.286823 256.425898)">unused</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: start" x="12.332085" y="210.398672" transform="rotate(-0 12.332085 210.398672)">EasyFlash .crt (64 x 16 KB)</text>
+   </g>
+  </g>
+  <g id="axes_4">
+   <g id="patch_12">
+    <path d="M 12.332085 390.96 
+L 101.776755 390.96 
+L 101.776755 314.768672 
+L 12.332085 314.768672 
+z
+" clip-path="url(#pf1805dbd29)" style="fill: #ccb974; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 101.776755 390.96 
+L 370.110766 390.96 
+L 370.110766 314.768672 
+L 101.776755 314.768672 
+z
+" clip-path="url(#pf1805dbd29)" style="fill: #4c72b0; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 370.110766 390.96 
+L 459.555436 390.96 
+L 459.555436 314.768672 
+L 370.110766 314.768672 
+z
+" clip-path="url(#pf1805dbd29)" style="fill: #55a868; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 459.555436 390.96 
+L 504.277771 390.96 
+L 504.277771 314.768672 
+L 459.555436 314.768672 
+z
+" clip-path="url(#pf1805dbd29)" style="fill: #ccb974; stroke: #000000; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle" x="57.05442" y="354.601211" transform="rotate(-0 57.05442 354.601211)">HUNK_HEADER</text>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="235.94376" y="354.698555" transform="rotate(-0 235.94376 354.698555)">HUNK_CODE: code + data</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #ffffff" x="414.833101" y="354.636758" transform="rotate(-0 414.833101 354.636758)">HUNK_RELOC32</text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 7px; font-family: 'DejaVu Sans'; text-anchor: middle" x="481.916603" y="354.601211" transform="rotate(-0 481.916603 354.601211)">HUNK_END</text>
+   </g>
+   <g id="text_18">
+    <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: start" x="12.332085" y="308.768672" transform="rotate(-0 12.332085 308.768672)">AmigaDOS HUNK file</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p499f1a09af">
+   <rect x="12.332085" y="19.658672" width="491.945686" height="76.191328"/>
+  </clipPath>
+  <clipPath id="pb7c39e7dce">
+   <rect x="12.332085" y="118.028672" width="491.945686" height="76.191328"/>
+  </clipPath>
+  <clipPath id="p25ff4d5b60">
+   <rect x="12.332085" y="216.398672" width="491.945686" height="76.191328"/>
+  </clipPath>
+  <clipPath id="pf1805dbd29">
+   <rect x="12.332085" y="314.768672" width="491.945686" height="76.191328"/>
+  </clipPath>
+ </defs>
+</svg>

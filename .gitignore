@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# PRG32-retro
+artifacts/
+roms-user/*
+!roms-user/README.md
+corpus-checkout/
+.rvtmp/

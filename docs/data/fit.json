@@ -1,0 +1,443 @@
+{
+ "rows": [
+  {
+   "project": "animated_sprites",
+   "category": "feature",
+   "kind": "prg",
+   "used": 21501,
+   "predicted": 22155,
+   "error": 654
+  },
+  {
+   "project": "animated_sprites_demo",
+   "category": "feature-asm",
+   "kind": "crt",
+   "used": 20551,
+   "predicted": 20739,
+   "error": 188
+  },
+  {
+   "project": "asteroids",
+   "category": "game-c",
+   "kind": "prg",
+   "used": 19297,
+   "predicted": 20062,
+   "error": 765
+  },
+  {
+   "project": "asteroids_ascii",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 22179,
+   "predicted": 21892,
+   "error": -287
+  },
+  {
+   "project": "audio_synth",
+   "category": "feature",
+   "kind": "crt",
+   "used": 19307,
+   "predicted": 19466,
+   "error": 159
+  },
+  {
+   "project": "audiotest",
+   "category": "cartridge",
+   "kind": "crt",
+   "used": 19373,
+   "predicted": 19511,
+   "error": 138
+  },
+  {
+   "project": "bachdemo",
+   "category": "cartridge",
+   "kind": "crt",
+   "used": 19639,
+   "predicted": 19600,
+   "error": -39
+  },
+  {
+   "project": "blackjack",
+   "category": "cartridge",
+   "kind": "crt",
+   "used": 27621,
+   "predicted": 26763,
+   "error": -858
+  },
+  {
+   "project": "blk_asteroids",
+   "category": "blocks",
+   "kind": "prg",
+   "used": 18772,
+   "predicted": 19442,
+   "error": 670
+  },
+  {
+   "project": "blk_breakout",
+   "category": "blocks",
+   "kind": "prg",
+   "used": 18772,
+   "predicted": 19442,
+   "error": 670
+  },
+  {
+   "project": "blk_feature_tour",
+   "category": "blocks",
+   "kind": "prg",
+   "used": 18772,
+   "predicted": 19442,
+   "error": 670
+  },
+  {
+   "project": "blk_hello_blocks",
+   "category": "blocks",
+   "kind": "prg",
+   "used": 18989,
+   "predicted": 19723,
+   "error": 734
+  },
+  {
+   "project": "blk_lemon_catcher",
+   "category": "blocks",
+   "kind": "prg",
+   "used": 19190,
+   "predicted": 19945,
+   "error": 755
+  },
+  {
+   "project": "blk_pong",
+   "category": "blocks",
+   "kind": "prg",
+   "used": 18772,
+   "predicted": 19442,
+   "error": 670
+  },
+  {
+   "project": "blk_snake",
+   "category": "blocks",
+   "kind": "prg",
+   "used": 18772,
+   "predicted": 19442,
+   "error": 670
+  },
+  {
+   "project": "blk_space_invaders",
+   "category": "blocks",
+   "kind": "prg",
+   "used": 18772,
+   "predicted": 19442,
+   "error": 670
+  },
+  {
+   "project": "breakout",
+   "category": "game-c",
+   "kind": "prg",
+   "used": 19752,
+   "predicted": 20403,
+   "error": 651
+  },
+  {
+   "project": "breakout_ascii",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 22023,
+   "predicted": 21764,
+   "error": -259
+  },
+  {
+   "project": "dual_playfield",
+   "category": "feature",
+   "kind": "crt",
+   "used": 26132,
+   "predicted": 26564,
+   "error": 432
+  },
+  {
+   "project": "frogger",
+   "category": "game-c",
+   "kind": "prg",
+   "used": 25796,
+   "predicted": 26641,
+   "error": 845
+  },
+  {
+   "project": "frogger_ascii",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 21759,
+   "predicted": 21570,
+   "error": -189
+  },
+  {
+   "project": "frogger_graphics",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 21675,
+   "predicted": 21811,
+   "error": 136
+  },
+  {
+   "project": "keyboard_input",
+   "category": "feature",
+   "kind": "prg",
+   "used": 21967,
+   "predicted": 22482,
+   "error": 515
+  },
+  {
+   "project": "pacman",
+   "category": "game-c",
+   "kind": "prg",
+   "used": 19440,
+   "predicted": 20105,
+   "error": 665
+  },
+  {
+   "project": "pacman_ascii",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 22023,
+   "predicted": 21764,
+   "error": -259
+  },
+  {
+   "project": "pacman_graphics",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 22299,
+   "predicted": 22015,
+   "error": -284
+  },
+  {
+   "project": "platformer",
+   "category": "game-c",
+   "kind": "crt",
+   "used": 26602,
+   "predicted": 26904,
+   "error": 302
+  },
+  {
+   "project": "poingwall",
+   "category": "cartridge",
+   "kind": "crt",
+   "used": 20756,
+   "predicted": 20499,
+   "error": -257
+  },
+  {
+   "project": "pong",
+   "category": "game-c",
+   "kind": "prg",
+   "used": 19744,
+   "predicted": 20395,
+   "error": 651
+  },
+  {
+   "project": "pong_ascii",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 22023,
+   "predicted": 21764,
+   "error": -259
+  },
+  {
+   "project": "pong_graphics",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 22107,
+   "predicted": 21839,
+   "error": -268
+  },
+  {
+   "project": "pong_py",
+   "category": "game-python",
+   "kind": "prg",
+   "used": 20280,
+   "predicted": 20643,
+   "error": 363
+  },
+  {
+   "project": "prg32_bounce",
+   "category": "game-c",
+   "kind": "prg",
+   "used": 25180,
+   "predicted": 25606,
+   "error": 426
+  },
+  {
+   "project": "prg32_bounce_ascii",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 21639,
+   "predicted": 21474,
+   "error": -165
+  },
+  {
+   "project": "prg32_bounce_graphics",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 22097,
+   "predicted": 22126,
+   "error": 29
+  },
+  {
+   "project": "random_number",
+   "category": "feature",
+   "kind": "prg",
+   "used": 18939,
+   "predicted": 19797,
+   "error": 858
+  },
+  {
+   "project": "random_number_demo",
+   "category": "feature-asm",
+   "kind": "crt",
+   "used": 20355,
+   "predicted": 20312,
+   "error": -43
+  },
+  {
+   "project": "raycaster",
+   "category": "game-c",
+   "kind": "prg",
+   "used": 22138,
+   "predicted": 23122,
+   "error": 984
+  },
+  {
+   "project": "raycaster_ascii",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 21787,
+   "predicted": 21602,
+   "error": -185
+  },
+  {
+   "project": "raycaster_graphics",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 20543,
+   "predicted": 20515,
+   "error": -28
+  },
+  {
+   "project": "save_data",
+   "category": "feature",
+   "kind": "prg",
+   "used": 26583,
+   "predicted": 25375,
+   "error": -1208
+  },
+  {
+   "project": "scrolling_parallax",
+   "category": "feature",
+   "kind": "crt",
+   "used": 26124,
+   "predicted": 26572,
+   "error": 448
+  },
+  {
+   "project": "space_invaders",
+   "category": "game-c",
+   "kind": "prg",
+   "used": 19353,
+   "predicted": 20084,
+   "error": 731
+  },
+  {
+   "project": "space_invaders_ascii",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 22023,
+   "predicted": 21764,
+   "error": -259
+  },
+  {
+   "project": "space_invaders_graphics",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 22327,
+   "predicted": 22047,
+   "error": -280
+  },
+  {
+   "project": "splash_screen",
+   "category": "feature",
+   "kind": "prg",
+   "used": 21109,
+   "predicted": 21660,
+   "error": 551
+  },
+  {
+   "project": "splash_screen_demo",
+   "category": "feature-asm",
+   "kind": "crt",
+   "used": 20629,
+   "predicted": 20510,
+   "error": -119
+  },
+  {
+   "project": "tetris",
+   "category": "game-c",
+   "kind": "prg",
+   "used": 19810,
+   "predicted": 20666,
+   "error": 856
+  },
+  {
+   "project": "tetris_ascii",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 22475,
+   "predicted": 22164,
+   "error": -311
+  },
+  {
+   "project": "wifi_setup",
+   "category": "feature",
+   "kind": "prg",
+   "used": 20118,
+   "predicted": 20899,
+   "error": 781
+  },
+  {
+   "project": "wing_commander",
+   "category": "game-c",
+   "kind": "crt",
+   "used": 26678,
+   "predicted": 26926,
+   "error": 248
+  },
+  {
+   "project": "wing_commander_ascii",
+   "category": "game-asm",
+   "kind": "crt",
+   "used": 21803,
+   "predicted": 21618,
+   "error": -185
+  }
+ ],
+ "summary": {
+  "prg": {
+   "n": 24,
+   "mean": 608,
+   "mean_abs": 709,
+   "max_abs": 1208,
+   "within_margin": 23
+  },
+  "crt": {
+   "n": 28,
+   "mean": -88,
+   "mean_abs": 236,
+   "max_abs": 858,
+   "within_margin": 28
+  },
+  "all": {
+   "n": 52,
+   "mean": 234,
+   "mean_abs": 454,
+   "max_abs": 1208,
+   "within_margin": 51
+  }
+ }
+}

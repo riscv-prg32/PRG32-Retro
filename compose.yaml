@@ -1,0 +1,45 @@
+# PRG32-retro reference environment. `make verify` (or
+# `docker compose run --rm verify`) is the reproducibility contract.
+# The image is linux/amd64 everywhere so artefact checksums are identical on
+# x86-64 hosts and on Apple Silicon (which runs it under emulation).
+x-common: &common
+  image: prg32retro:dev
+  platform: linux/amd64
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  volumes:
+    - .:/work
+    - ./roms-user:/roms-user:ro
+  working_dir: /work
+  environment:
+    SOURCE_DATE_EPOCH: "1764547200"
+    PYTHONHASHSEED: "0"
+
+services:
+  dev:
+    <<: *common
+    command: bash
+    stdin_open: true
+    tty: true
+
+  build:
+    <<: *common
+    entrypoint: ["PRG32-retro", "build"]
+    command: ["--help"]
+
+  test:
+    <<: *common
+    command: ["make", "-f", "docker/in-container.mk", "test"]
+
+  corpus:
+    <<: *common
+    command: ["make", "-f", "docker/in-container.mk", "corpus"]
+
+  screenshots:
+    <<: *common
+    command: ["make", "-f", "docker/in-container.mk", "screenshots"]
+
+  verify:
+    <<: *common
+    command: ["make", "-f", "docker/in-container.mk", "verify"]

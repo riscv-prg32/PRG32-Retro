@@ -1,0 +1,16 @@
+{
+  "comment": "Pinned external repositories of the PRG32-retro evaluation corpus. Fetched at image build time by tools/fetch_corpus.py; never vendored. Regenerate only with tools/fetch_corpus.py --update and record the reason in reproducibility/README.md.",
+  "repositories": [
+    {"name": "PRG32", "url": "https://github.com/riscv-prg32/PRG32.git", "commit": "79428bb52853ee7a5296c8b1eea1cf2517a73e3b", "licence": "MIT", "role": "sdk+examples"},
+    {"name": "PRG32-Construction-Kit", "url": "https://github.com/riscv-prg32/PRG32-Construction-Kit.git", "commit": "bfe4eb6d4306803974290884b726ccedf6700c0f", "licence": "MIT", "role": "blocks"},
+    {"name": "Azzurra-s-Pro-Tennis-Challenge", "url": "https://github.com/riscv-prg32/Azzurra-s-Pro-Tennis-Challenge.git", "commit": "fa3a7680af326286aa67231ded5afb46d686ef15", "licence": "MIT", "role": "featured"},
+    {"name": "Drumfight-napoli97", "url": "https://github.com/riscv-prg32/Drumfight-napoli97.git", "commit": "7d0189d58cebaa76ff2d2a08599816b2d8f93a89", "licence": "MIT", "role": "featured"},
+    {"name": "EntomoTheParallelogramForce-napoli2010", "url": "https://github.com/riscv-prg32/EntomoTheParallelogramForce-napoli2010.git", "commit": "1f527ea9f894bffa47ba13120b2750f25cd93ded", "licence": "MIT", "role": "featured"},
+    {"name": "Galleria2007", "url": "https://github.com/riscv-prg32/Galleria2007.git", "commit": "8dc6e1190a15d68fc2df9672e16b006935defe76", "licence": "MIT", "role": "featured"},
+    {"name": "Outbun-napoli97", "url": "https://github.com/riscv-prg32/Outbun-napoli97.git", "commit": "534081cc138c02cc30e94b8e77714dd3a8e122ac", "licence": "MIT", "role": "featured"},
+    {"name": "SensationalSoccer", "url": "https://github.com/riscv-prg32/SensationalSoccer.git", "commit": "a22e007ca24de176ba6c4a45d4c3f71d7c7b5cd4", "licence": "MIT", "role": "featured"},
+    {"name": "TheTrerroteConnection", "url": "https://github.com/riscv-prg32/TheTrerroteConnection.git", "commit": "0fa1bf0bb7c66a93d032b8706784a370e10b1c27", "licence": "MIT", "role": "featured"},
+    {"name": "YouHaveGotPizza-DeluxeEdition", "url": "https://github.com/riscv-prg32/YouHaveGotPizza-DeluxeEdition.git", "commit": "12d8c05cd41f9db682703c9f7fb9c4a4a42476cf", "licence": "MIT", "role": "featured"},
+    {"name": "spiriti-napoli97", "url": "https://github.com/riscv-prg32/spiriti-napoli97.git", "commit": "d7698e1b12099f59a830e87599a13929438bd771", "licence": "MIT", "role": "featured"}
+  ]
+}

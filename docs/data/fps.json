@@ -1,0 +1,194 @@
+[
+ {
+  "project": "asteroids",
+  "target": "c64",
+  "status": "ok",
+  "frames": 574,
+  "seconds": 22.38,
+  "fps": 25.6
+ },
+ {
+  "project": "asteroids",
+  "target": "amiga",
+  "status": "ok",
+  "frames": 500,
+  "seconds": 20.0,
+  "fps": 25.0
+ },
+ {
+  "project": "breakout",
+  "target": "c64",
+  "status": "ok",
+  "frames": 674,
+  "seconds": 27.36,
+  "fps": 24.6
+ },
+ {
+  "project": "breakout",
+  "target": "amiga",
+  "status": "ok",
+  "frames": 503,
+  "seconds": 20.118,
+  "fps": 25.0
+ },
+ {
+  "project": "frogger",
+  "target": "c64",
+  "status": "ok",
+  "frames": 27,
+  "seconds": 20.8,
+  "fps": 1.3
+ },
+ {
+  "project": "frogger",
+  "target": "amiga",
+  "status": "ok",
+  "frames": 170,
+  "seconds": 20.399,
+  "fps": 8.3
+ },
+ {
+  "project": "pacman",
+  "target": "c64",
+  "status": "ok",
+  "frames": 279,
+  "seconds": 27.96,
+  "fps": 10.0
+ },
+ {
+  "project": "pacman",
+  "target": "amiga",
+  "status": "ok",
+  "frames": 500,
+  "seconds": 20.0,
+  "fps": 25.0
+ },
+ {
+  "project": "platformer",
+  "target": "c64",
+  "status": "ok",
+  "frames": 2,
+  "seconds": 27.4,
+  "fps": 0.1
+ },
+ {
+  "project": "platformer",
+  "target": "amiga",
+  "status": "ok",
+  "frames": 24,
+  "seconds": 19.697,
+  "fps": 1.2
+ },
+ {
+  "project": "pong",
+  "target": "c64",
+  "status": "ok",
+  "frames": 461,
+  "seconds": 27.5,
+  "fps": 16.8
+ },
+ {
+  "project": "pong",
+  "target": "amiga",
+  "status": "ok",
+  "frames": 500,
+  "seconds": 20.0,
+  "fps": 25.0
+ },
+ {
+  "project": "prg32_bounce",
+  "target": "c64",
+  "status": "ok",
+  "frames": 45,
+  "seconds": 27.38,
+  "fps": 1.6
+ },
+ {
+  "project": "prg32_bounce",
+  "target": "amiga",
+  "status": "ok",
+  "frames": 200,
+  "seconds": 20.0,
+  "fps": 10.0
+ },
+ {
+  "project": "raycaster",
+  "target": "c64",
+  "status": "ok",
+  "frames": 2,
+  "seconds": 27.02,
+  "fps": 0.1
+ },
+ {
+  "project": "raycaster",
+  "target": "amiga",
+  "status": "ok",
+  "frames": 60,
+  "seconds": 21.106,
+  "fps": 2.8
+ },
+ {
+  "project": "space_invaders",
+  "target": "c64",
+  "status": "ok",
+  "frames": 690,
+  "seconds": 27.72,
+  "fps": 24.9
+ },
+ {
+  "project": "space_invaders",
+  "target": "amiga",
+  "status": "ok",
+  "frames": 500,
+  "seconds": 20.0,
+  "fps": 25.0
+ },
+ {
+  "project": "tetris",
+  "target": "c64",
+  "status": "ok",
+  "frames": 104,
+  "seconds": 27.16,
+  "fps": 3.8
+ },
+ {
+  "project": "tetris",
+  "target": "amiga",
+  "status": "ok",
+  "frames": 340,
+  "seconds": 20.4,
+  "fps": 16.7
+ },
+ {
+  "project": "wing_commander",
+  "target": "c64",
+  "status": "ok",
+  "frames": 2,
+  "seconds": 27.2,
+  "fps": 0.1
+ },
+ {
+  "project": "wing_commander",
+  "target": "amiga",
+  "status": "ok",
+  "frames": 21,
+  "seconds": 20.201,
+  "fps": 1.0
+ },
+ {
+  "project": "pong_py",
+  "target": "c64",
+  "status": "ok",
+  "frames": 469,
+  "seconds": 28.02,
+  "fps": 16.7
+ },
+ {
+  "project": "pong_py",
+  "target": "amiga",
+  "status": "ok",
+  "frames": 500,
+  "seconds": 20.0,
+  "fps": 25.0
+ }
+]
