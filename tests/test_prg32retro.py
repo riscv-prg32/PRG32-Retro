@@ -318,6 +318,41 @@ class TestAmigaContainers(unittest.TestCase):
         self.assertEqual(struct.unpack(">3I", disk[1024 + 1000:1024 + 1012]), (2, 0, 4))
 
 
+class TestDefects(unittest.TestCase):
+    """Brief section 6, items 1 and 5."""
+
+    @unittest.skipUnless(HAVE_M68K, "no m68k gcc")
+    def test_amiga_char_is_unsigned(self):
+        import subprocess
+        gcc = toolchain.find_m68k_gcc().path
+        probe = "typedef char char_is_unsigned[((char)-1) > 0 ? 1 : -1];\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "probe.c"
+            src.write_text(probe)
+            ok = subprocess.run([gcc, *target_amiga.CFLAGS, "-c", "-o", str(Path(tmp) / "a.o"), str(src)],
+                                capture_output=True, text=True)
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            flags = [f for f in target_amiga.CFLAGS if f != "-funsigned-char"]
+            bad = subprocess.run([gcc, *flags, "-c", "-o", str(Path(tmp) / "b.o"), str(src)],
+                                 capture_output=True, text=True)
+            self.assertNotEqual(bad.returncode, 0, "m68k char is signed without the flag")
+
+    def test_c64_keeps_the_interrupt_flag(self):
+        """Every SEI in the C64 runtime's C code is bracketed by PHP/PLP; only the
+        KERNAL switch for disk access (c64_store.c) sets the flag explicitly."""
+        import re
+        c64 = ROOT / "prg32retro" / "runtime" / "c64"
+        for src in sorted(c64.glob("*.c")):
+            text = src.read_text(encoding="utf-8")
+            for m in re.finditer(r"\n[^\n/*]*\b(\w+)\s*\([^;{/]*\)\s*\{(.*?)\n\}", text, re.S):
+                name, body = m.group(1), m.group(2)
+                if '"sei"' not in body or src.name == "c64_store.c":
+                    continue
+                self.assertNotIn('"cli"', body, f"{src.name}:{name} forces interrupts on")
+                self.assertEqual(body.count('"php"'), body.count('"plp"'), f"{src.name}:{name}")
+                self.assertGreaterEqual(body.count('"php"'), body.count('"sei"'), f"{src.name}:{name}")
+
+
 class TestBuilds(unittest.TestCase):
     def build(self, target, contents=False):
         from prg32retro import target_c64
