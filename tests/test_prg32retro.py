@@ -353,6 +353,27 @@ class TestDefects(unittest.TestCase):
                 self.assertGreaterEqual(body.count('"php"'), body.count('"sei"'), f"{src.name}:{name}")
 
 
+class TestNTSC(unittest.TestCase):
+    """Brief 6.9: the C64 clock on PAL and NTSC, in VICE with the free Open ROMs."""
+
+    ROMS = Path(os.environ.get("PRG32_OPEN_ROMS", "/opt/roms")) / "c64"
+
+    @unittest.skipUnless(HAVE_CC65, "no cc65")
+    def test_clock_pal_and_ntsc(self):
+        import shutil
+        if not shutil.which("x64sc") or not (self.ROMS / "kernal_generic.rom").exists():
+            self.skipTest("needs VICE and the Open ROMs (the pinned image has both)")
+        sys.path.insert(0, str(ROOT / "tools"))
+        import clock_check
+        from prg32retro import target_c64
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = project.load(HERE / "carts" / "clock", Path(tmp) / "w")
+            prg = target_c64.build(proj, Path(tmp) / "w" / "c64", Path(tmp) / "out")[0]
+            for video in ("pal", "ntsc"):
+                ok, text = clock_check.check(prg, self.ROMS, video)
+                self.assertTrue(ok, text)
+
+
 class TestBuilds(unittest.TestCase):
     def build(self, target, contents=False):
         from prg32retro import target_c64

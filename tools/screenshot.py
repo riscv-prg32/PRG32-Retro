@@ -3,6 +3,7 @@
 
     python3 tools/screenshot.py game-c64.prg  shot.png --roms ROMDIR [--cycles N]
     python3 tools/screenshot.py game-amiga.adf shot.png --roms ROMDIR [--seconds S] [--model A500]
+    ... [--video ntsc]       (both machines; PAL is the default)
 
 C64: VICE (x64sc) saves the screenshot itself (-exitscreenshot), on any
 system. ROMDIR holds kernal, basic and chargen images; the file names of the
@@ -61,12 +62,13 @@ def _display():
         yield os.environ.get("DISPLAY")
 
 
-def shot_c64(prg: Path, out: Path, roms: Path | None, cycles: int) -> bool:
+def shot_c64(prg: Path, out: Path, roms: Path | None, cycles: int, video: str = "pal") -> bool:
     vice = shutil.which("x64sc") or shutil.which("x64sc.exe")
     if not vice:
         sys.exit("x64sc (VICE) not found")
     cmd = [vice, "-default", "-warp", "-sounddev", "dummy", "-autostartprgmode", "1",
            "-autostart", str(prg), "-limitcycles", str(cycles), "-exitscreenshot", str(out)]
+    cmd[2:2] = ["-ntsc" if video == "ntsc" else "-pal"]
     if roms:
         for opt, names in (("-kernal", ["kernal_generic.rom", "kernal", "kernal.rom"]),
                            ("-basic", ["basic_generic.rom", "basic", "basic.rom"]),
@@ -85,7 +87,8 @@ def shot_c64(prg: Path, out: Path, roms: Path | None, cycles: int) -> bool:
     return out.exists()
 
 
-def shot_amiga(adf: Path, out: Path, roms: Path | None, seconds: float, model: str) -> bool:
+def shot_amiga(adf: Path, out: Path, roms: Path | None, seconds: float, model: str,
+               video: str = "pal") -> bool:
     try:
         from PIL import ImageGrab
     except ImportError:
@@ -96,7 +99,8 @@ def shot_amiga(adf: Path, out: Path, roms: Path | None, seconds: float, model: s
     with tempfile.TemporaryDirectory() as home:
         cmd = [uae, f"--amiga_model={model}", f"--floppy_drive_0={adf.resolve()}",
                "--floppy_drive_speed=0", "--audio_driver=null", "--fullscreen=0",
-               "--window_width=1024", "--window_height=768", f"--base_dir={home}"]
+               "--window_width=1024", "--window_height=768", f"--base_dir={home}",
+               f"--ntsc_mode={1 if video == 'ntsc' else 0}"]
         if roms:
             aros = roms / "aros-amiga-m68k-rom.bin"
             if aros.exists():
@@ -134,13 +138,14 @@ def main() -> int:
     ap.add_argument("--cycles", type=int, default=15_000_000, help="C64: cycles to run (default 15M)")
     ap.add_argument("--seconds", type=float, default=25, help="Amiga: seconds to run (default 25)")
     ap.add_argument("--model", default="A500", help="Amiga: FS-UAE model (default A500)")
+    ap.add_argument("--video", choices=["pal", "ntsc"], default="pal", help="video standard (brief 6.9)")
     a = ap.parse_args()
     image, out = Path(a.image), Path(a.out).resolve()
     roms = Path(a.roms) if a.roms else None
     if image.suffix.lower() == ".adf":
-        ok = shot_amiga(image, out, roms, a.seconds, a.model)
+        ok = shot_amiga(image, out, roms, a.seconds, a.model, a.video)
     else:
-        ok = shot_c64(image, out, roms, a.cycles)
+        ok = shot_c64(image, out, roms, a.cycles, a.video)
     print(out if ok else "no screenshot was saved")
     return 0 if ok else 1
 
