@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Build the evaluation corpus for both machines and write SHA256SUMS.
+
+    python3 tools/build_corpus.py --out artifacts [--corpus DIR] [--screenshots DIR]
+
+The corpus root defaults to $PRG32_CORPUS (the pinned checkouts fetched by
+tools/fetch_corpus.py). Every project is built with `PRG32-retro build`; the
+outcome of each (built, skipped by the checker, failed) is written to
+OUT/results.json and the artefacts' SHA-256 to OUT/SHA256SUMS, sorted, so
+two runs can be compared byte for byte.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def projects(corpus: Path):
+    """(name, path, extra args) for every corpus project PRG32-retro accepts today."""
+    sdk = corpus / "PRG32"
+    for game in sorted((sdk / "examples" / "games").glob("*/c")):
+        yield game.parent.name, game, []
+    for py in sorted((sdk / "examples" / "games").glob("*/python/game.py")):
+        yield py.parent.parent.name + "_py", py, ["--sdk", str(sdk)]
+
+
+def build(name: str, path: Path, extra: list[str], out: Path) -> dict:
+    cmd = [sys.executable, "-m", "prg32retro", "build", str(path), "--name", name,
+           "--out", str(out), *extra]
+    run = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
+                         env=dict(os.environ, PYTHONPATH=str(ROOT)))
+    result = {"project": name, "exit": run.returncode, "targets": {}}
+    for line in (run.stdout + run.stderr).splitlines():
+        for t in ("c64", "amiga"):
+            if line.startswith(t + ":"):
+                if " built " in line:
+                    result["targets"][t] = "built"
+                elif "skipped" in line:
+                    result["targets"][t] = "skipped"
+                elif "build failed" in line:
+                    result["targets"][t] = "failed"
+    return result
+
+
+def sha256sums(out: Path) -> str:
+    lines = []
+    for f in sorted(p for p in out.rglob("*") if p.is_file()
+                    and p.name not in ("SHA256SUMS", "results.json")):
+        lines.append(f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.relative_to(out).as_posix()}")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--out", default="artifacts")
+    ap.add_argument("--corpus", default=os.environ.get("PRG32_CORPUS", "corpus-checkout"))
+    ap.add_argument("--screenshots", help="also capture emulator screenshots into this folder")
+    args = ap.parse_args(argv)
+    out, corpus = Path(args.out).resolve(), Path(args.corpus).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    results = [build(n, p, e, out) for n, p, e in projects(corpus)]
+    for r in results:
+        print(f"{r['project']:20} " + "  ".join(f"{t}={s}" for t, s in sorted(r["targets"].items())))
+    (out / "results.json").write_text(json.dumps(results, indent=1, sort_keys=True) + "\n")
+    (out / "SHA256SUMS").write_text(sha256sums(out))
+    if args.screenshots:
+        shots = Path(args.screenshots)
+        shots.mkdir(parents=True, exist_ok=True)
+        roms = os.environ.get("PRG32_RETRO_ROMS")
+        for img in sorted(out.glob("*-c64.prg")) + sorted(out.glob("*-amiga.adf")):
+            sub = "c64" if img.suffix == ".prg" else "amiga"
+            cmd = [sys.executable, str(ROOT / "tools" / "screenshot.py"), str(img),
+                   str(shots / (img.stem + ".png"))]
+            if roms:
+                cmd += ["--roms", str(Path(roms) / sub)]
+            subprocess.run(cmd, cwd=ROOT)
+    # Every target of every project must be built or rejected by the checker.
+    return 1 if any(s == "failed" for r in results for s in r["targets"].values()) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

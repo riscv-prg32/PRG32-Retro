@@ -1,0 +1,7 @@
+pycparser==2.22
+pyelftools==0.32
+pcpp==1.30
+pillow==11.3.0
+numpy==2.3.4
+matplotlib==3.10.7
+coverage==7.10.7
