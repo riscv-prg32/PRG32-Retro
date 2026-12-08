@@ -23,7 +23,7 @@ from pycparser import c_ast, c_parser
 
 from . import c89
 
-PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
+PACKAGE_DIR = c89._norm(os.path.dirname(os.path.abspath(__file__)))
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 
@@ -163,8 +163,8 @@ class _Scan(c_ast.NodeVisitor):
         f = getattr(getattr(node, "coord", None), "file", None) or ""
         if not self.project_dir or not f:
             return False
-        f = os.path.normpath(os.path.abspath(f))
-        return f.startswith(self.project_dir + os.sep) and PACKAGE_DIR not in f
+        f = c89._norm(f)       # resolved, case-folded on Windows, as pcpp may write it
+        return f.startswith(self.project_dir + os.sep) and not f.startswith(PACKAGE_DIR + os.sep)
 
     def issue(self, targets, level, msg, node):
         line = node.coord.line if getattr(node, "coord", None) else 0
@@ -313,7 +313,7 @@ def _analyse(source: Path, include_dirs: list[Path], work: Path, api: set[str]) 
                           headers=CHECK_HEADERS, header_dir="checkinclude")
     ast = c_parser.CParser().parse(text, filename=str(source))
     scan = _Scan(c89.source_label(source), api,
-                 os.path.normpath(os.path.abspath(source.parent)))
+                 c89._norm(str(source.parent)))
     scan.visit(ast)
     sizes = [(_count(e.body), e.decl.name) for e in ast.ext
              if isinstance(e, c_ast.FuncDef) and scan.mine(e)]
