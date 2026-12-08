@@ -10,8 +10,25 @@
  * library); and a tile whose cell is aligned with the 8x8 grid is drawn with
  * the target's glyph primitive, which is one cell of the C64 bitmap.
  */
+#include <stddef.h>
 #include <string.h>
 #include "rt.h"
+
+/* Brief 6.2: the actor layout is part of the ABI (assembly and the .prg32
+ * recompiler use the offsets). A wrong offset on any compiler stops the build.
+ * cc65 does not take offsetof in a constant expression; it never pads a
+ * structure either, and the offsets are the packed ones, so it needs no check. */
+#ifndef __CC65__
+#define ACTOR_AT(f, off) typedef char actor_##f##_offset[offsetof(prg32_platform_actor_t, f) == (off) ? 1 : -1]
+ACTOR_AT(x, PRG32_PLATFORM_ACTOR_X_OFFSET);
+ACTOR_AT(y, PRG32_PLATFORM_ACTOR_Y_OFFSET);
+ACTOR_AT(vx, PRG32_PLATFORM_ACTOR_VX_OFFSET);
+ACTOR_AT(vy, PRG32_PLATFORM_ACTOR_VY_OFFSET);
+ACTOR_AT(w, PRG32_PLATFORM_ACTOR_W_OFFSET);
+ACTOR_AT(h, PRG32_PLATFORM_ACTOR_H_OFFSET);
+ACTOR_AT(state, PRG32_PLATFORM_ACTOR_STATE_OFFSET);
+ACTOR_AT(layer, PRG32_PLATFORM_ACTOR_LAYER_OFFSET);
+#endif
 
 typedef struct {
     uint8_t bits[8];

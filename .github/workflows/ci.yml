@@ -40,6 +40,8 @@ jobs:
       - name: Doctor
         run: PRG32-retro doctor || true
         shell: bash
+      - name: ABI coverage gate
+        run: python tools/abi_coverage.py --check
       - name: Unit tests
         run: python -m coverage run --source=prg32retro -m unittest discover -s tests -v
       - name: Coverage
