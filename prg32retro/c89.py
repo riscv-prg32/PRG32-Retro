@@ -299,6 +299,12 @@ def _walk(node):
         stack.extend(c for _, c in n.children())
 
 
+def _designator(node):
+    """pycparser 3 wraps an array designator in ArrayDesignator(expr); 2.x gives
+    the expression itself. Field designators are IDs in both."""
+    return node.expr if type(node).__name__ == "ArrayDesignator" else node
+
+
 def _zero():
     return c_ast.Constant("int", "0")
 
@@ -314,7 +320,7 @@ def _positional(init, t, types: _Types, coord):
         pos = 0
         for e in init.exprs:
             if isinstance(e, c_ast.NamedInitializer):
-                first = e.name[0]
+                first = _designator(e.name[0])
                 idx = _const_index(first, types, coord)
                 if idx is None:
                     raise Unsupported(f"{coord}: array designator is not a constant")
@@ -331,7 +337,7 @@ def _positional(init, t, types: _Types, coord):
         slots, pos = {}, 0
         for e in init.exprs:
             if isinstance(e, c_ast.NamedInitializer):
-                first = e.name[0]
+                first = _designator(e.name[0])
                 if not isinstance(first, c_ast.ID) or first.name not in names:
                     raise Unsupported(f"{coord}: unknown member in designated initializer")
                 pos = names.index(first.name)
