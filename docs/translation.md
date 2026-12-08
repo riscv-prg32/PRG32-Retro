@@ -74,7 +74,12 @@ arrays have no C89 form and are refused with their line number.
 
 m68k gcc compiles C99 directly, with 32-bit `int` as on RISC-V. Two flags
 keep the semantics of the console: `-funsigned-char` (plain `char` is
-unsigned on RISC-V) and `-fwrapv` (signed overflow wraps around). Byte order is the one real
+unsigned on RISC-V) and `-fwrapv` (signed overflow wraps around). Two more
+keep the code legal on a 68000, which raises an address error on a word or
+long access at an odd address, where a 68020 does not. They are
+`-mstrict-align` and `-fno-store-merging`. Without the second, gcc 13 merges
+`p->b = 0; p->c = 0;` on a structure of chars into `clr.w 1(a0)`. This
+stopped six corpus games on an A500, while they ran on an A1200. Byte order is the one real
 difference. The 68000 is big-endian, so the checker flags unions and
 pointer casts that reinterpret bytes (finding 6.2 of the
 [assessment](assessment.md)). The runtime converts RGB565 sprite data,

@@ -620,6 +620,23 @@ class TestInEmulator(unittest.TestCase):
                                    check=True, stdout=subprocess.DEVNULL)
                     self.assert_retro_probe(png, 256)
 
+    @unittest.skipUnless(HAVE_M68K, "no m68k gcc")
+    def test_amiga_no_word_store_at_odd_address(self):
+        """Galleria2007 and Drumfight stopped on an A500 with an address error:
+        gcc merged p->b = 0; p->c = 0; into clr.w 1(a0). The 68000 build flags
+        must keep byte stores bytes."""
+        import subprocess
+        from prg32retro import target_amiga
+        gcc = toolchain.find_m68k_gcc().path
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "t.c"
+            src.write_text("struct s { char a, b, c; };\n"
+                           "void f(struct s *p) { p->b = 0; p->c = 0; }\n"
+                           "void g(struct s *p, short v) { p->b = (char)(v >> 8); p->c = (char)v; }\n")
+            asm = subprocess.run([str(gcc), *target_amiga.CFLAGS, "-S", "-o", "-", str(src)],
+                                 capture_output=True, text=True, check=True).stdout
+        self.assertNotRegex(asm, r"(clr|move)\.[wl]\s[^\n]*\b1\(%a\d\)")
+
     def test_amiga_512k_budget(self):
         """Brief 4.3: the 512 KB chip-only estimate."""
         self.assertTrue(target_amiga.fits_512k(60000, 30000))

@@ -111,6 +111,25 @@ rt_ignore_int:
         move.w  #0x3fff,0xdff09c
         rte
 
+| Bus and address errors on the 68000 (installed only when the vector base
+| is 0, i.e. no 68010+ frame format): the group 0 frame is the function
+| code word, the access address, the instruction register, SR and PC.
+| rt_fault reports both on the serial port, paints the screen red and stops,
+| instead of leaving the OS handler to run on a machine taken over.
+        .globl  rt_bus_error
+rt_bus_error:
+        move.w  #0x2700,%sr
+        moveq   #2,%d0
+        bra.s   1f
+        .globl  rt_address_error
+rt_address_error:
+        move.w  #0x2700,%sr
+        moveq   #3,%d0
+1:      move.l  10(%sp),-(%sp)          | PC
+        move.l  6(%sp),-(%sp)           | access address (2 + 4 pushed)
+        move.l  %d0,-(%sp)              | vector
+        jsr     rt_fault                | does not return
+
 | ---- 32-bit multiply and divide (the 68000 has only 16-bit mulu/divu) ----
 
         .globl  __mulsi3

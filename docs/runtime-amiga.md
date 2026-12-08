@@ -96,6 +96,16 @@ session. A save written to floppy would have to restore the OS around the
 transfer. This is the C64's approach and a future extension
 ([Limitations](limitations.md)).
 
+## Faults
+
+On a 68000 the runtime installs its own bus- and address-error handlers. A
+fault writes `@fault address ADDR PC OFFSET` to the serial port and turns
+the screen red. `OFFSET` is the PC in the linked image, for `nm` or
+`objdump` on the build's ELF file (`--keep-work`). Before, the OS handler ran
+on a machine already taken over, and the screen stayed black. This is how
+the odd-address word stores described in [Translation](translation.md)
+were found.
+
 ## Byte order
 
 The 68000 is big-endian and PRG32 is little-endian. The runtime takes host

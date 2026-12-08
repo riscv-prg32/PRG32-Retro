@@ -50,7 +50,13 @@ def _run(cmd, cwd=None):
 
 # -funsigned-char and -fwrapv: char and overflow behave as on the RISC-V
 # console (finding A2); sections let the linker drop unused runtime modules.
-CFLAGS = ["-m68000", "-O2", "-std=gnu99", "-ffreestanding", "-fno-pic", "-fno-pie",
+# -fno-store-merging: gcc 13's store merging joins adjacent byte stores into
+# a word store at an odd address even with -m68000 -mstrict-align
+# (p->b = 0; p->c = 0; on a struct of chars gives clr.w 1(a0)). The 68020
+# allows that; the 68000 raises an address error, which stopped Galleria2007,
+# Drumfight and four other corpus games on an A500. -mstrict-align keeps the
+# rest of the code generator (block moves) to aligned accesses.
+CFLAGS = ["-m68000", "-mstrict-align", "-fno-store-merging", "-O2", "-std=gnu99", "-ffreestanding", "-fno-pic", "-fno-pie",
           "-fomit-frame-pointer", "-fno-asynchronous-unwind-tables", "-fno-exceptions",
           "-msoft-float", "-funsigned-char", "-fwrapv", "-ffunction-sections",
           "-fdata-sections", "-Wall", "-Wno-unused-function"]

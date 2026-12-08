@@ -739,10 +739,44 @@ void rt_debug_putc(char c) {
     REG16(SERDAT) = (uint16_t)(0x100u | (uint8_t)c);
 }
 
+/* ---- Bus and address errors (68000) ---- */
+
+extern void rt_bus_error(void);
+extern void rt_address_error(void);
+extern void _start(void);
+
+static void put_hex(uint32_t v) {
+    int i;
+    for (i = 28; i >= 0; i -= 4) rt_debug_putc("0123456789abcdef"[(v >> i) & 15u]);
+}
+
+static void put_str(const char *s) {
+    while (*s) rt_debug_putc(*s++);
+}
+
+/* Called by crt0.s with the vector (2 bus, 3 address), the access address
+ * and the PC. Reports "@fault V ADDR PC OFFSET" (OFFSET: the PC in the
+ * linked image, for addr2line or nm), shows a red screen and stops: a 68000
+ * cannot read a word or a long at an odd address, which a 68020 allows. */
+void rt_fault(uint32_t vec, uint32_t addr, uint32_t pc) {
+    put_str(vec == 3 ? "@fault address " : "@fault bus ");
+    put_hex(addr);
+    rt_debug_putc(' ');
+    put_hex(pc);
+    rt_debug_putc(' ');
+    put_hex(pc - (uint32_t)_start);
+    rt_debug_putc('\n');
+    REG16(INTENA) = 0x7fff;
+    REG16(DMACON) = 0x7fff;
+    for (;;) REG16(COLOR00) = 0x0f00;
+}
+
 /* ---- Start-up and exit ---- */
 
 static uint16_t os_intena, os_dmacon, os_adkcon;
 static void *os_vectors[8];
+static void *os_fault_vectors[2];
+static uint8_t fault_vectors_set;
 
 void rt_hw_init(void) {
     int i;
@@ -769,6 +803,13 @@ void rt_hw_init(void) {
     }
     vectors[26] = (void *)rt_level2;
     vectors[27] = (void *)rt_level3;
+    if (!(*((volatile uint8_t *)rt_sysbase + 297) & 1u)) {   /* AttnFlags: a 68000 */
+        os_fault_vectors[0] = vectors[2];
+        os_fault_vectors[1] = vectors[3];
+        vectors[2] = (void *)rt_bus_error;
+        vectors[3] = (void *)rt_address_error;
+        fault_vectors_set = 1;
+    }
 
     for (i = 0; i < 256; ++i) hwmap[i] = 0xff;
     hw_used = 0;
@@ -831,6 +872,10 @@ static void exit_to_os(void) {
     REG16(DMACON) = 0x7fff;
     REG16(INTREQ) = 0x7fff;
     for (i = 0; i < 7; ++i) vectors[25 + i] = os_vectors[i];
+    if (fault_vectors_set) {
+        vectors[2] = os_fault_vectors[0];
+        vectors[3] = os_fault_vectors[1];
+    }
     REG16(ADKCON) = 0x7fff;
     REG16(ADKCON) = (uint16_t)(0x8000u | os_adkcon);
     REG16(DMACON) = (uint16_t)(0x8000u | os_dmacon);
