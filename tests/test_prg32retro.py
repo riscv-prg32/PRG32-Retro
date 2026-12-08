@@ -460,6 +460,52 @@ class TestInEmulator(unittest.TestCase):
                             "--roms", str(roms), "--seconds", "30"], check=True, stdout=subprocess.DEVNULL)
             self.assert_retro_probe(png, 256)
 
+    @unittest.skipUnless(HAVE_M68K, "no m68k gcc")
+    def test_amiga_keyboard_keeps_working(self):
+        """Assessment A10: 20 keys typed into FS-UAE all reach prg32_read_key; a
+        keyboard that is never acknowledged would stop after the first."""
+        import shutil
+        import subprocess
+        import time
+        roms = self.ROMS.parent / "amiga"
+        if not (shutil.which("fs-uae") and shutil.which("xdotool") and shutil.which("Xvfb")
+                and (roms / "aros-amiga-m68k-rom.bin").exists()):
+            self.skipTest("needs FS-UAE, Xvfb, xdotool and the AROS ROM (the pinned image has them)")
+        sys.path.insert(0, str(ROOT / "tools"))
+        import clock_check
+        import screenshot
+        from PIL import ImageGrab
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = project.load(HERE / "carts" / "keys", Path(tmp) / "w")
+            adf = [f for f in target_amiga.build(proj, Path(tmp) / "w" / "amiga", Path(tmp) / "out")
+                   if f.suffix == ".adf"][0]
+            home = Path(tmp) / "home"
+            home.mkdir()
+            with screenshot._display() as disp:
+                env = dict(os.environ, HOME=str(home), DISPLAY=disp)
+                uae = subprocess.Popen(
+                    ["fs-uae", "--amiga_model=A500", f"--floppy_drive_0={adf}", "--floppy_drive_speed=0",
+                     "--audio_driver=null", "--fullscreen=0", "--window_width=1024", "--window_height=768",
+                     f"--base_dir={home}", f"--kickstart_file={roms / 'aros-amiga-m68k-rom.bin'}",
+                     f"--kickstart_ext_file={roms / 'aros-amiga-m68k-ext.bin'}"],
+                    env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                try:
+                    time.sleep(20)
+                    win = subprocess.run(["xdotool", "search", "--class", "fs-uae"], env=env,
+                                         capture_output=True, text=True).stdout.split()
+                    self.assertTrue(win, "no FS-UAE window")
+                    subprocess.run(["xdotool", "windowfocus", win[0]], env=env)
+                    for _ in range(20):
+                        subprocess.run(["xdotool", "key", "--delay", "60", "x"], env=env)
+                        time.sleep(0.15)
+                    time.sleep(3)
+                    png = Path(tmp) / "keys.png"
+                    ImageGrab.grab(xdisplay=disp).save(png)
+                finally:
+                    uae.terminate()
+                    uae.wait(timeout=10)
+            self.assertEqual(clock_check.decode(png)[:1], [20])
+
     @unittest.skipUnless(HAVE_CC65, "no cc65")
     def test_d64_boots_from_disk(self):
         """Brief 6.15: the .d64 loads and runs with the free ROMs, no 1541 ROM."""
