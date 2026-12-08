@@ -353,6 +353,36 @@ class TestDefects(unittest.TestCase):
                 self.assertGreaterEqual(body.count('"php"'), body.count('"sei"'), f"{src.name}:{name}")
 
 
+class TestHostCompat(unittest.TestCase):
+    """Firmware behaviour in the shared runtime, on the host target: the sprite
+    colour key (assessment A1) and the blocking buzzer (brief 6.4, A4)."""
+
+    def frame(self, buzzer_blocking):
+        import shutil
+        from prg32retro import target_host
+        if not (shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")):
+            self.skipTest("no host C compiler")
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            proj = project.load(HERE / "carts" / "compat", t / "w")
+            exe = target_host.build(proj, t / "w" / "host", t / "bin", buzzer_blocking=buzzer_blocking)[0]
+            run = target_host.run(exe, t / "run", frames=3, dump="2")
+            self.assertEqual(run.returncode, 0, run.stderr)
+            data = (t / "run" / "frame_00002.ppm").read_bytes()
+        header_end = data.index(b"255\n") + 4
+        pixels = data[header_end:]
+        return lambda x, y: tuple(pixels[(y * 320 + x) * 3:(y * 320 + x) * 3 + 3])
+
+    def test_white_is_transparent_black_is_drawn(self):
+        px = self.frame(True)
+        self.assertEqual(px(208, 103), (0, 0, 255))      # white sprite pixel: background shows
+        self.assertEqual(px(208, 112), (0, 0, 0))        # black sprite pixel: drawn
+
+    def test_buzzer_blocks_by_default_and_not_when_async(self):
+        self.assertEqual(self.frame(True)(10, 10), (0, 255, 0))
+        self.assertEqual(self.frame(False)(10, 10), (255, 0, 0))
+
+
 class TestInEmulator(unittest.TestCase):
     """In VICE with the free Open ROMs: the clock on PAL and NTSC (6.9), disk boot (6.15)."""
 
