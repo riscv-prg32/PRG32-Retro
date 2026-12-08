@@ -15,7 +15,7 @@ COMMON_MODULES = [
     "prg32_tile.c",
     "prg32_splash.c", "prg32_console.c", "prg32_bands.c", "prg32_overlay.c",
     "prg32_keyboard.c", "prg32_buzzer.c", "prg32_audio.c", "prg32_save.c", "prg32_score.c",
-    "prg32_net.c", "prg32_perf.c",
+    "prg32_net.c", "prg32_perf.c", "prg32_abi_table.c",
 ]
 
 

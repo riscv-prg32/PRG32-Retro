@@ -29,4 +29,22 @@
 #define PRG32_FEATURE_READ_MOUSE (1u << 20)
 #define PRG32_FEATURE_SAVE_MIN_INTERVAL (1u << 21)
 #define PRG32_FEATURE_AUDIO_MOD_INVERT_LOOP (1u << 22)
+
+typedef struct prg32_abi_table {
+    uint32_t magic;
+    uint16_t abi_major;
+    uint16_t abi_minor;
+    uint16_t struct_size;
+    uint16_t fn_count;
+    uint32_t abi_hash;
+    uint32_t provided_features;
+    const void *functions[PRG32_ABI_FN_COUNT];
+} prg32_abi_table_t;
+
+/* PRG32-retro: cartridges built from source reach the runtime by direct
+ * calls, not through the table. __prg32_abi (common/prg32_abi_table.c) is
+ * there for those that read the header, typically provided_features to see
+ * whether an optional service exists: its fn_count is 0 and it has no
+ * function pointers, so linking it does not pull in the whole runtime. */
+extern const prg32_abi_table_t *__prg32_abi;
 #endif

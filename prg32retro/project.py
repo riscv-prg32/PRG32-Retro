@@ -91,6 +91,12 @@ def load(path: Path, work: Path, entry_prefix: str | None = None, name: str | No
             # Other .c files next to it belong to the same cartridge.
             sources += sorted(p for p in path.parent.glob("*.c") if p != path)
     texts = {s: s.read_text(encoding="utf-8", errors="replace") for s in sources}
+    # A .c file that another source #includes is part of that translation
+    # unit (the upstream builder compiles one), not a unit of its own.
+    included = {m for t in texts.values() for m in re.findall(r'#\s*include\s+"([^"]+\.c)"', t)}
+    if included and len(sources) > 1:
+        sources = [s for s in sources if s.name not in included] or sources
+        texts = {s: texts[s] for s in sources}
     if entry_prefix is None:
         prefixes = set()
         for t in texts.values():
