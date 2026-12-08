@@ -152,6 +152,18 @@ class TestProject(unittest.TestCase):
                 project.load(s, Path(tmp))
         self.assertIn("entry points", str(ctx.exception))
 
+    @unittest.skipUnless(os.environ.get("PRG32_SDK") and
+                         (Path(os.environ.get("PRG32_SDK", "")) / "prg32").is_dir(), "no PRG32 SDK")
+    def test_blocks_project(self):
+        kit = Path(os.environ["PRG32_SDK"]).parent / "PRG32-Construction-Kit" / "examples" / "hello_blocks.json"
+        if not kit.exists():
+            self.skipTest("no PRG32-Construction-Kit checkout")
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = project.load(kit, Path(tmp))
+            self.assertEqual((proj.kind, proj.name), ("blocks", "hello_blocks"))
+            report = checker.check(proj.sources, proj.entry_prefix)
+            self.assertTrue(report.ok("c64") and report.ok("amiga"), checker.format_report(report))
+
     def test_assembly_is_lifted(self):
         with tempfile.TemporaryDirectory() as tmp:
             proj = project.load(HERE / "carts" / "rvsem" / "sem.S", Path(tmp))

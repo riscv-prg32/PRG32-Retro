@@ -20,7 +20,7 @@ class Project:
     name: str
     sources: list[Path]
     entry_prefix: str
-    kind: str = "c"                 # c | python | asm | prg32
+    kind: str = "c"                 # c | python | blocks | asm | prg32
     notes: list[str] = field(default_factory=list)
     audio_block: bytes | None = None   # AUD0 block carried by a .prg32 cartridge
 
@@ -58,12 +58,15 @@ def load(path: Path, work: Path, entry_prefix: str | None = None, name: str | No
                 sources = sorted((path / sub).glob("*.c"))
         if not sources:
             carts = sorted(path.glob("*.prg32"))
+            blocks = sorted(p for p in path.glob("*.json") if _is_blocks(p))
             pys = sorted(path.glob("*.py"))
             asm = sorted(list(path.glob("*.S")) + list(path.glob("*.s")))
             if pys:
                 path = pys[0]
             elif carts and not asm:
                 path = carts[0]
+            elif blocks and not asm:
+                path = blocks[0]
             elif asm:
                 path = asm[0]
             else:
@@ -76,6 +79,9 @@ def load(path: Path, work: Path, entry_prefix: str | None = None, name: str | No
             kind = "asm"
             src, notes = _asm_to_c(path, work, entry_prefix)
             sources, entry_prefix = [src], RV_PREFIX
+        elif path.suffix == ".json":
+            kind = "blocks"
+            sources = [_blocks_to_c(path, work, sdk)]
         elif path.suffix == ".prg32":
             kind = "prg32"
             src, notes, audio = _prg32_to_c(path, work)
@@ -95,7 +101,7 @@ def load(path: Path, work: Path, entry_prefix: str | None = None, name: str | No
                 (", ".join(sorted(prefixes)) or "no <prefix>_init/_update/_draw functions") +
                 "; pass --entry-prefix")
         entry_prefix = prefixes.pop()
-    if name is None and path.is_file() and path.suffix == ".prg32":
+    if name is None and path.is_file() and path.suffix in (".prg32", ".json"):
         name = path.stem
     if name is None:
         base = path if path.is_dir() else path.parent
@@ -111,6 +117,45 @@ def load(path: Path, work: Path, entry_prefix: str | None = None, name: str | No
 
 
 RV_PREFIX = "rvgame"
+
+BLOCKS_ABIS = ("prg32-construction-kit-project-1.0", "prg32-construction-kit-game-1.1")
+
+_BLOCKS_SCRIPT = """
+import json, sys
+from prg32.python import generator
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+if data.get("abi") == "prg32-construction-kit-game-1.1":
+    ir = data
+else:
+    ir = generator.blocks_to_ir(data.get("blocks_json", data), data)
+open(sys.argv[2], "w", encoding="utf-8").write(generator.ir_to_c(ir))
+"""
+
+
+def _is_blocks(path: Path) -> bool:
+    try:
+        head = path.read_text(encoding="utf-8", errors="replace")[:400]
+    except OSError:
+        return False
+    return any(abi in head for abi in BLOCKS_ABIS)
+
+
+def _blocks_to_c(path: Path, work: Path, sdk: Path | None) -> Path:
+    """A PRG32-Construction-Kit project (Blocks) or game IR, through the SDK's generator."""
+    if not _is_blocks(path):
+        raise ProjectError(f"{path.name} is not a PRG32-Construction-Kit project or game IR "
+                           f"(abi {' or '.join(BLOCKS_ABIS)})")
+    sdk = sdk or (Path(os.environ["PRG32_SDK"]) if os.environ.get("PRG32_SDK") else None)
+    if sdk is None or not (sdk / "prg32" / "python" / "generator.py").is_file():
+        raise ProjectError("a Blocks project needs the PRG32 SDK: pass --sdk /path/to/prg32 "
+                           "or set PRG32_SDK")
+    work.mkdir(parents=True, exist_ok=True)
+    out = work / (re.sub(r"\W+", "_", path.stem) + ".c")
+    run = subprocess.run([sys.executable, "-c", _BLOCKS_SCRIPT, str(path.resolve()), str(out.resolve())],
+                         cwd=sdk, capture_output=True, text=True)
+    if run.returncode != 0:
+        raise ProjectError("Blocks to C failed:\n" + (run.stderr or run.stdout)[-1500:])
+    return out
 
 
 def _prg32_to_c(path: Path, work: Path):
