@@ -84,6 +84,7 @@ a Blocks `.json`, a RISC-V `.S` or a `.prg32` cartridge. Useful options:
 | [C64 runtime](docs/runtime-c64.md), [Amiga runtime](docs/runtime-amiga.md) | the two machine layers, EasyFlash included |
 | [ABI coverage](docs/abi-coverage.md) | all 182 functions, per machine |
 | [Evaluation](docs/evaluation.md) | the corpus, the oracles, frame rates, the compiler comparison |
+| [Gallery](docs/gallery.md) | a screenshot of every artefact on both machines |
 | [Assessment](docs/assessment.md) | the defects of the baseline, and how each was fixed |
 | [Reproducibility](docs/reproducibility.md) | rebuilding every artefact bit for bit |
 | [Limitations](docs/limitations.md) | what cannot carry over, and why |

@@ -343,6 +343,6 @@ and AmigaDOS executables of the 82 projects). Their SHA-256 are the golden check
 
 * *Building is not playing.* The build and runs oracles show that a game is
   built and running. They do not show that it is fun on a C64.
-  Screenshots (`docker compose run --rm screenshots`) show what each game
-  looks like with colour clash. Whether that is acceptable is a judgment
+  Screenshots (`docker compose run --rm screenshots`, collected in the
+  [Gallery](gallery.md)) show what each game looks like with colour clash. Whether that is acceptable is a judgment
   for the reader.

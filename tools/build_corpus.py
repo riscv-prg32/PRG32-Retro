@@ -116,6 +116,12 @@ def sha256sums(out: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
+
+# Artefacts whose first screen comes later than the screenshot's default
+# time. The recompiled Sensational Soccer sets up its pitch for about 60 s on
+# an A500 before it draws anything (measured in FS-UAE).
+SLOW_START = {"sensationalsoccer_prg32-amiga.adf": ["--seconds", "75"]}
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", default="artifacts")
@@ -148,6 +154,8 @@ def main(argv=None) -> int:
                    str(shots / (img.stem + ".png"))]
             if roms:
                 cmd += ["--roms", str(Path(roms) / sub)]
+            if img.name in SLOW_START:
+                cmd += SLOW_START[img.name]
             subprocess.run(cmd, cwd=ROOT)
     # Every target of every project must be built or rejected by the checker.
     return 1 if any(s == "failed" for r in results for s in r["targets"].values()) else 0

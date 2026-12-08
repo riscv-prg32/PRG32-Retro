@@ -49,7 +49,7 @@ emulation, so its checksums are those of an x86-64 Linux host.
 |---|---|
 | `test` | the unit tests with coverage |
 | `corpus` | `tools/build_corpus.py`: every corpus project, both machines, into `artifacts/` with a `results.json` and `SHA256SUMS` |
-| `screenshots` | the corpus in VICE and FS-UAE with the free ROMs, one PNG per artefact |
+| `screenshots` | the corpus in VICE and FS-UAE with the free ROMs, one PNG per artefact in `docs/figures/screens/`, and `docs/gallery.md` from them (`tools/gallery.py`) |
 | `verify` | `test`, then `corpus`, then `tools/verify.py` against the golden checksums |
 | `dev` | a shell in the image |
 

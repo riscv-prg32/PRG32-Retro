@@ -15,6 +15,7 @@ corpus:
 
 screenshots: corpus
 	$(PY) tools/build_corpus.py --out $(ARTIFACTS) --screenshots docs/figures/screens
+	$(PY) tools/gallery.py
 
 verify: test corpus
 	$(PY) tools/verify.py --artifacts $(ARTIFACTS) --golden reproducibility/golden.sha256
