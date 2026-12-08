@@ -141,8 +141,8 @@ PRG32 ABI 1.17: 182 functions. Status per target:
 | 119 | `prg32_score_count` | core | emulated | emulated | emulated | common/prg32_score.c |  |
 | 120 | `prg32_score_get` | core | emulated | emulated | emulated | common/prg32_score.c |  |
 | 121 | `prg32_scoreboard_show` | core | emulated | emulated | emulated | common/prg32_score.c |  |
-| 122 | `prg32_sprite_draw_indexed` | sprites | emulated | emulated | emulated | common/prg32_sprite.c |  |
-| 123 | `prg32_sprite_draw_bitplanes` | sprites | emulated | emulated | emulated | common/prg32_sprite.c |  |
+| 122 | `prg32_sprite_draw_indexed` | sprites | emulated | emulated | emulated | common/prg32_sprite_compact.c |  |
+| 123 | `prg32_sprite_draw_bitplanes` | sprites | emulated | emulated | emulated | common/prg32_sprite_compact.c |  |
 | 124 | `prg32_perf_now_us` | metrics | emulated | emulated | emulated | common/prg32_perf.c | the target's microsecond timer (CIA on the machines) |
 | 125 | `prg32_perf_begin` | metrics | emulated | emulated | emulated | common/prg32_perf.c |  |
 | 126 | `prg32_perf_case_begin` | metrics | emulated | emulated | emulated | common/prg32_perf.c | percentiles from the first PERF_KEEP samples of a case |

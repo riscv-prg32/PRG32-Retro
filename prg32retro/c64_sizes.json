@@ -248,14 +248,27 @@
     "prg32_sprite_anim_update",
     "prg32_sprite_draw_16x16",
     "prg32_sprite_draw_24x24",
-    "prg32_sprite_draw_bitplanes",
     "prg32_sprite_draw_frame",
+    "rt_tag_assets",
+    "rt_tag_draw",
+    "rt_tag_hi",
+    "rt_tag_lo"
+   ],
+   "high": {},
+   "main": 2307,
+   "needs": []
+  },
+  "prg32_sprite_compact": {
+   "exports": [
+    "prg32_sprite_draw_bitplanes",
     "prg32_sprite_draw_indexed",
     "prg32retro_sprite_tag"
    ],
    "high": {},
-   "main": 5486,
-   "needs": []
+   "main": 3194,
+   "needs": [
+    "prg32_sprite"
+   ]
   },
   "prg32_tile": {
    "exports": [

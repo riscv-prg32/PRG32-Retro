@@ -230,7 +230,7 @@ typedef struct {
    they are no longer constant expressions. */
 const uint16_t *prg32retro_sprite_tag(const prg32_indexed_sprite_t *asset, uint8_t planar);
 #define PRG32_SPRITE_INDEXED(asset) prg32retro_sprite_tag((asset), 0)
-#define PRG32_SPRITE_BITPLANES(asset) prg32retro_sprite_tag((asset), 1)
+#define PRG32_SPRITE_BITPLANES(asset) prg32retro_sprite_tag((asset), 1)  /* flag: 0 or 1 */
 
 typedef struct {
   int32_t x;
