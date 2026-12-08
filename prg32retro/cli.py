@@ -2,7 +2,7 @@
 
     PRG32-retro check PROJECT          (or: python3 -m prg32retro ...)
     PRG32-retro doctor
-    PRG32-retro build PROJECT --target c64|amiga|host|all [--out DIR]
+    PRG32-retro build PROJECT --target c64|amiga|host|all [--out DIR] [--c64-cart auto|none|easyflash]
     PRG32-retro run PROJECT [--frames N] [--input TRACE] [--dump 0,30|all]
 
 `run` builds the host reference target and runs it with a simulated clock:
@@ -26,16 +26,19 @@ def _load(args, work):
                         name=args.name, sdk=Path(args.sdk) if args.sdk else None)
 
 
-def _check(proj):
-    """The AST check of the project's C; recompiled RISC-V code is checked by the recompiler."""
+def _check(proj, audio_bytes: int | None = None):
+    """The AST check of the project's C. For RISC-V code that is the C the
+    recompiler generated: its constructs are the recompiler's own, but its
+    size decides whether the C64 build fits, as for any other cartridge."""
+    if audio_bytes is None:
+        audio_bytes = len(proj.audio_block or b"")
+    report = checker.check(proj.sources, proj.entry_prefix, audio_bytes=audio_bytes)
     if proj.kind in ("asm", "prg32"):
-        report = checker.Report()
         for note in proj.notes:
             report.add(checker.ALL_TARGETS, "warning", note)
         report.add(["c64"], "warning", "recompiled RISC-V code runs far below 30 fps on the 6510 "
                                        "and needs its image in RAM; prefer the C source")
-        return report
-    return checker.check(proj.sources, proj.entry_prefix, audio_bytes=len(proj.audio_block or b""))
+    return report
 
 
 def cmd_check(args) -> int:
@@ -63,7 +66,8 @@ def cmd_build(args) -> int:
         except projmod.ProjectError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 2
-        report = _check(proj)
+        report = _check(proj, len(_audio_block(args, proj) or b""))
+        args._c64_needs_cart = report.c64_cart
         for t in targets:
             findings = report.findings[t]
             for f in findings:
@@ -80,6 +84,10 @@ def cmd_build(args) -> int:
                 status = 1
                 continue
             extra = mod.memory_summary(work / t)
+            est = report.c64_estimate
+            if t == "c64" and extra and est:
+                cart = any(f.suffix == ".crt" for f in files)
+                extra += f"; predicted about {est['cart_total' if cart else 'total']}"
             print(f"{t}: built {', '.join(str(f) for f in files)}" + (f" ({extra})" if extra else ""))
     return status
 
@@ -98,8 +106,24 @@ def _build_one(t, proj, work, out, args):
     blocking = getattr(args, "buzzer", "block") == "block"
     if t == "c64":
         from . import target_c64 as mod
-        files = mod.build(proj, work / t, out, int_bits=args.c64_int, audio_block=block,
-                          buzzer_blocking=blocking)
+        if getattr(args, "c64_compiler", "cc65") != "cc65":
+            raise mod.BuildError("--c64-compiler llvm-mos: the C64 runtime (c64_draw.s, c64_irq.s, "
+                                 "c64.cfg) is written for cc65's calling convention and assembler "
+                                 "and has no llvm-mos port yet; see docs/evaluation.md, compilers")
+        cart = getattr(args, "c64_cart", "auto")
+        if cart == "auto":
+            cart = "easyflash" if getattr(args, "_c64_needs_cart", False) else "none"
+        try:
+            files = mod.build(proj, work / t, out, int_bits=args.c64_int, audio_block=block,
+                              buzzer_blocking=blocking, cart=None if cart == "none" else cart)
+        except mod.BuildError as exc:
+            # Recompiled RISC-V code has no fit prediction: when the RAM build
+            # overflows, try the cartridge before giving up.
+            if getattr(args, "c64_cart", "auto") != "auto" or cart != "none" or not ("does not fit" in str(exc) or "too many" in str(exc)):
+                raise
+            print(f"c64: {str(exc).splitlines()[-1]} Trying an EasyFlash cartridge.", file=sys.stderr)
+            files = mod.build(proj, work / t, out, int_bits=args.c64_int, audio_block=block,
+                              buzzer_blocking=blocking, cart="easyflash")
     elif t == "amiga":
         from . import target_amiga as mod
         files = mod.build(proj, work / t, out, m68k_prefix=args.m68k_prefix, audio_block=block,
@@ -169,6 +193,14 @@ def main(argv=None) -> int:
             p.add_argument("--m68k-prefix",
                            help="m68k gcc prefix (default: PRG32_RETRO_M68K_PREFIX, else the first "
                                 "of m68k-elf-, m68k-linux-gnu-, ... found on PATH)")
+            p.add_argument("--c64-cart", choices=["auto", "none", "easyflash"], default="auto",
+                           help="C64 output: a .prg and .d64 (none), an EasyFlash .crt with the code "
+                                "in flash (easyflash), or the .crt only when the check predicts the "
+                                "program does not fit in RAM (auto, default)")
+            p.add_argument("--c64-compiler", choices=["cc65", "llvm-mos"], default="cc65",
+                           help="C compiler for the C64: cc65 (default). llvm-mos runs the corpus "
+                                "games' logic about 3x faster (docs/evaluation.md) but the C64 "
+                                "runtime is written for cc65's ABI and is not ported to it yet")
             p.add_argument("--c64-int", type=int, choices=[16, 32], default=32,
                            help="width of int in the cartridge's own C64 code: 32 (default) computes "
                                 "like the RISC-V console, 16 is faster but can overflow")

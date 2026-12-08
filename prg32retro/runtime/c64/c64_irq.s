@@ -39,6 +39,14 @@ _rt_irq_install:
         sta $fffa
         lda #>nmi
         sta $fffb
+        lda #<irq_body          ; the KERNAL's vectors too: banked code of an
+        sta $0314               ; EasyFlash build runs with the KERNAL mapped in
+        lda #>irq_body          ; ($01 = $37), whose IRQ entry pushes A, X, Y
+        sta $0315               ; like irq below and jumps through $0314
+        lda #<nmi
+        sta $0318
+        lda #>nmi
+        sta $0319
         lda #251
         sta $d012
         lda $d011
@@ -57,6 +65,7 @@ irq:    pha
         pha
         tya
         pha
+irq_body:
         lda #$01
         sta $d019               ; acknowledge the raster interrupt
 

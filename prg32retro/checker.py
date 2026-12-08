@@ -12,6 +12,8 @@ says so.
 """
 from __future__ import annotations
 
+import math
+import os
 import re
 import tempfile
 from dataclasses import dataclass, field
@@ -20,6 +22,8 @@ from pathlib import Path
 from pycparser import c_ast, c_parser
 
 from . import c89
+
+PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 
@@ -34,6 +38,8 @@ C64_DATA_LIMIT = 18 * 1024
 # The fit prediction's own error, from the corpus (docs/evaluation.md): within
 # this many bytes of the limit the checker warns instead of deciding.
 C64_FIT_MARGIN = 1024
+# One EasyFlash bank holds a function's code (c64_cart.BANK_SIZE).
+CART_BANK = 0x2000
 
 CHECK_HEADERS = dict(c89.FAKE_HEADERS)
 CHECK_HEADERS["stdint.h"] = c89.FAKE_HEADERS["stdint.h"].replace(
@@ -100,6 +106,7 @@ class Report:
     static_bytes: dict[str, int] = field(default_factory=dict)
     parsed: bool = True
     c64_estimate: dict | None = None
+    c64_cart: bool = False          # too big for RAM; fits as an EasyFlash .crt
 
     def ok(self, target: str) -> bool:
         return not any(f.level == "error" for f in self.findings[target])
@@ -130,8 +137,9 @@ def _type_names(node) -> list[str]:
 
 
 class _Scan(c_ast.NodeVisitor):
-    def __init__(self, own: str, api: set[str]):
+    def __init__(self, own: str, api: set[str], project_dir: str = ""):
         self.own = own
+        self.project_dir = project_dir
         self.api = api
         self.defined: set[str] = set()
         self.calls: dict[str, int] = {}
@@ -140,11 +148,23 @@ class _Scan(c_ast.NodeVisitor):
         self.issues: list[tuple[tuple, str, str, int]] = []   # (targets, level, msg, line)
         self.typedefs: dict[str, c_ast.Node] = {}
         self.globals: list[c_ast.Decl] = []
+        self.string_bytes = 0
         self._called_ids: set[int] = set()
 
     def mine(self, node) -> bool:
         c = getattr(node, "coord", None)
         return c is not None and c.file == self.own
+
+    def ours(self, node) -> bool:
+        """Defined in the source or in one of the project's own headers: data a
+        header defines (a song, a tile set) takes RAM like the source's."""
+        if self.mine(node):
+            return True
+        f = getattr(getattr(node, "coord", None), "file", None) or ""
+        if not self.project_dir or not f:
+            return False
+        f = os.path.normpath(os.path.abspath(f))
+        return f.startswith(self.project_dir + os.sep) and PACKAGE_DIR not in f
 
     def issue(self, targets, level, msg, node):
         line = node.coord.line if getattr(node, "coord", None) else 0
@@ -154,7 +174,7 @@ class _Scan(c_ast.NodeVisitor):
         for ext in node.ext:
             if isinstance(ext, c_ast.Typedef):
                 self.typedefs[ext.name] = ext.type
-            if isinstance(ext, c_ast.Decl) and self.mine(ext) and not isinstance(ext.type, c_ast.FuncDecl):
+            if isinstance(ext, c_ast.Decl) and self.ours(ext) and not isinstance(ext.type, c_ast.FuncDecl):
                 if "extern" not in (ext.storage or []):
                     self.globals.append(ext)
         self.generic_visit(node)
@@ -188,6 +208,11 @@ class _Scan(c_ast.NodeVisitor):
             self.issue(["c64"], "error", "floating point (cc65 has none; see --c64-compiler)", node)
 
     def visit_Constant(self, node):
+        if self.mine(node) and node.type == "string":
+            # cc65 keeps string literals in RODATA, in RAM even when the code
+            # that uses them moves to flash.
+            inner = re.sub(r'\\(x[0-9a-fA-F]+|[0-7]{1,3}|.)', "x", node.value[1:-1])
+            self.string_bytes += len(inner) + 1
         if self.mine(node) and node.type in ("float", "double"):
             self.issue(["c64"], "error", "floating point (cc65 has none; see --c64-compiler)", node)
         if self.mine(node) and node.type in ("int", "unsigned int", "long int", "unsigned long int"):
@@ -287,10 +312,13 @@ def _analyse(source: Path, include_dirs: list[Path], work: Path, api: set[str]) 
                            "__restrict=", "restrict="],
                           headers=CHECK_HEADERS, header_dir="checkinclude")
     ast = c_parser.CParser().parse(text, filename=str(source))
-    scan = _Scan(c89.source_label(source), api)
+    scan = _Scan(c89.source_label(source), api,
+                 os.path.normpath(os.path.abspath(source.parent)))
     scan.visit(ast)
-    scan.code_nodes = sum(_count(e.body) for e in ast.ext
-                          if isinstance(e, c_ast.FuncDef) and scan.mine(e))
+    sizes = [(_count(e.body), e.decl.name) for e in ast.ext
+             if isinstance(e, c_ast.FuncDef) and scan.mine(e)]
+    scan.code_nodes = sum(n for n, _ in sizes)
+    scan.largest = max(sizes, default=(0, ""))
     return scan
 
 
@@ -308,7 +336,12 @@ def _count(node) -> int:
 C64_SIZES = Path(__file__).resolve().parent / "c64_sizes.json"
 
 
-def c64_estimate(used_api, code_nodes: int, static_bytes: int, audio_bytes: int = 0) -> dict:
+CART_STUB = 21          # bytes of one far stub or off stub (c64_cart.py)
+CART_OFF_STUBS = 30     # distinct RAM functions banked code calls, typically
+
+
+def c64_estimate(used_api, code_nodes: int, static_bytes: int, audio_bytes: int = 0,
+                 functions: int = 0, string_bytes: int = 0) -> dict:
     """Bytes the C64 build will need below $7800, from the measured runtime table
     (tools/c64_sizes.py) and the corpus calibration for the game's own code."""
     import json
@@ -329,8 +362,15 @@ def c64_estimate(used_api, code_nodes: int, static_bytes: int, audio_bytes: int 
             high[seg] = high.get(seg, 0) + n
     code = math.ceil(code_nodes * t["code_per_node"])
     total = runtime + t["libc_bytes"] + code + static_bytes + audio_bytes
-    return {"total": total, "budget": t["budget"], "runtime": runtime, "modules": sorted(mods),
-            "code": code, "static": static_bytes, "libc": t["libc_bytes"], "audio": audio_bytes,
+    # The EasyFlash build (c64_cart.py) takes the code of the cartridge, of
+    # prg32_common.c and of every module but c64_store out of RAM, for a stub each.
+    flash = code + t["core"]["banked_code"] + sum(t["modules"][m]["code"] for m in mods
+                                                   if m != "c64_store")
+    stubs = CART_STUB * (functions + t["core"]["banked_funcs"] + CART_OFF_STUBS
+                         + sum(t["modules"][m]["funcs"] for m in mods if m != "c64_store"))
+    return {"total": total, "cart_total": total - flash + stubs + string_bytes, "budget": t["budget"],
+            "runtime": runtime, "modules": sorted(mods),
+            "code": code, "code_per_node": t["code_per_node"], "static": static_bytes, "libc": t["libc_bytes"], "audio": audio_bytes,
             "high": high, "high_limits": t["high_limits"]}
 
 
@@ -362,6 +402,8 @@ def check(sources: list[Path], entry_prefix: str, include_dirs: list[Path] | Non
     incs.append(RUNTIME / "include")
     static = {"c64": 0, "amiga": 0}
     nodes = 0
+    strings = 0
+    largest = (0, "")          # AST nodes and name of the largest function
     with tempfile.TemporaryDirectory() as tmp:
         for s in sources:
             try:
@@ -375,6 +417,8 @@ def check(sources: list[Path], entry_prefix: str, include_dirs: list[Path] | Non
                 continue
             defined |= scan.defined
             nodes += scan.code_nodes
+            strings += scan.string_bytes
+            largest = max(largest, scan.largest)
             for name, n in scan.calls.items():
                 report.used_api[name] = report.used_api.get(name, 0) + n
             for name in scan.refs:
@@ -406,15 +450,37 @@ def check(sources: list[Path], entry_prefix: str, include_dirs: list[Path] | Non
         if f"{entry_prefix}_{kind}" not in defined:
             report.add(ALL_TARGETS, "error", f"missing entry point {entry_prefix}_{kind}()")
     if report.parsed:
-        est = c64_estimate(report.used_api, nodes, static["c64"], audio_bytes)
+        est = c64_estimate(report.used_api, nodes, static["c64"], audio_bytes, len(defined), strings)
+        est["largest"] = (math.ceil(largest[0] * est["code_per_node"]), largest[1])
         report.c64_estimate = est
         over = est["total"] - est["budget"]
         parts = (f"runtime {est['runtime']} + game code ~{est['code']} + static data {est['static']}"
                  f" + cc65 library ~{est['libc']}" + (f" + audio {est['audio']}" if est["audio"] else ""))
-        if over > C64_FIT_MARGIN:
+        cart_over = est["cart_total"] - est["budget"]
+        big, big_name = est["largest"]
+        if over > C64_FIT_MARGIN and cart_over <= -C64_FIT_MARGIN and big > CART_BANK + C64_FIT_MARGIN:
             report.add(["c64"], "error",
                        f"needs about {est['total']} bytes below $7800 but {est['budget']} are free "
-                       f"({parts}): about {over} bytes too many")
+                       f"({parts}), and its function {big_name}() needs about {big} bytes of code: "
+                       f"more than one {CART_BANK // 1024} KB flash bank, so it cannot move to an "
+                       "EasyFlash cartridge either")
+        elif over > C64_FIT_MARGIN and cart_over <= -C64_FIT_MARGIN:
+            report.c64_cart = True
+            if big > CART_BANK - C64_FIT_MARGIN:
+                report.add(["c64"], "warning",
+                           f"its function {big_name}() needs about {big} bytes of code: "
+                           f"it may not fit one {CART_BANK // 1024} KB flash bank")
+            report.add(["c64"], "warning",
+                       f"needs about {est['total']} bytes below $7800 but {est['budget']} are free "
+                       f"({parts}); with its code in flash it needs about {est['cart_total']}: "
+                       "built as an EasyFlash cartridge (.crt) instead of a .prg")
+        elif over > C64_FIT_MARGIN:
+            report.add(["c64"], "error",
+                       f"needs about {est['total']} bytes below $7800 but {est['budget']} are free "
+                       f"({parts}): about {over} bytes too many; about {est['cart_total']} even as "
+                       "an EasyFlash cartridge with its code in flash"
+                       + (f", within the {C64_FIT_MARGIN}-byte error of this estimate"
+                          if cart_over <= 0 else ""))
         elif over > -C64_FIT_MARGIN:
             report.add(["c64"], "warning",
                        f"needs about {est['total']} of {est['budget']} bytes below $7800 ({parts}): "

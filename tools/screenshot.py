@@ -70,6 +70,12 @@ def shot_c64(prg: Path, out: Path, roms: Path | None, cycles: int, video: str = 
     cmd = [vice, "-default", "-warp", "-sounddev", "dummy", "-autostartprgmode", "1",
            "-autostart", str(prg), "-limitcycles", str(cycles), "-exitscreenshot", str(out)]
     cmd[2:2] = ["-ntsc" if video == "ntsc" else "-pal"]
+    if prg.suffix.lower() == ".crt":
+        # An EasyFlash cartridge: attached, not autostarted; the reset vector
+        # in its bank 0 boots it (prg32retro/c64_cart.py).
+        cmd = [vice, "-default", "-warp", "-sounddev", "dummy", "-cartcrt", str(prg),
+               "-limitcycles", str(cycles), "-exitscreenshot", str(out)]
+        cmd[2:2] = ["-ntsc" if video == "ntsc" else "-pal"]
     if prg.suffix.lower() == ".d64":
         # Boot from the disk image with LOAD"*",8,1 (brief 6.15). VICE's IEC-level
         # device emulation needs neither the 1541 DOS ROM nor KERNAL traps, so
@@ -138,7 +144,7 @@ def shot_amiga(adf: Path, out: Path, roms: Path | None, seconds: float, model: s
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("image", help=".prg/.d64 for the C64, .adf for the Amiga")
+    ap.add_argument("image", help=".prg/.d64/.crt for the C64, .adf for the Amiga")
     ap.add_argument("out", help="PNG file to write")
     ap.add_argument("--roms", help="folder with system ROM images")
     ap.add_argument("--cycles", type=int, default=15_000_000, help="C64: cycles to run (default 15M)")

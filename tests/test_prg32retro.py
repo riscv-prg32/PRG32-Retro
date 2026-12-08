@@ -162,6 +162,22 @@ class TestChecker(unittest.TestCase):
         big = checker.c64_estimate({"prg32_tile_define": 1, "prg32_audio_init": 1}, 1000, 0)
         self.assertGreater(big["total"], big["budget"])
 
+    def test_c64_cart_estimate(self):
+        """Brief 4.3: a tile game too big for RAM is predicted to fit as an EasyFlash .crt."""
+        api = {"prg32_tile_define": 1, "prg32_playfield_draw_dual": 1, "prg32_gfx_clear": 1}
+        est = checker.c64_estimate(api, 900, 100, functions=10)
+        self.assertGreater(est["total"], est["budget"])
+        self.assertLess(est["cart_total"], est["budget"] - checker.C64_FIT_MARGIN)
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "game.c"
+            src.write_text('#include "prg32.h"\nstatic const uint8_t t[8];\n'
+                           "void g_init(void) { prg32_tile_define(1, t, 0, 0xffff); "
+                           "prg32_buzzer_tone(440, 10, 512); }\n"
+                           "void g_update(void) {}\nvoid g_draw(void) { prg32_playfield_draw_dual(); }\n")
+            report = checker.check([src], "g")
+        self.assertTrue(report.ok("c64"), checker.format_report(report))
+        self.assertTrue(report.c64_cart)
+
     def test_c64_too_big_is_an_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "game.c"
@@ -213,6 +229,123 @@ class TestChecker(unittest.TestCase):
                            "void g_draw(void) {}\n")
             report = checker.check([src], "g")
             self.assertTrue(report.ok("c64"), checker.format_report(report))
+
+    def test_static_data_in_own_header_counts(self):
+        """moddemo keeps its 13.5 KB song in moddemo_song.h: the fit check saw 9 bytes."""
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "song.h").write_text("static const unsigned char song[5000] = {1, 2};\n")
+            src = Path(tmp) / "game.c"
+            src.write_text('#include "prg32.h"\n#include "song.h"\n'
+                           "void g_init(void) { (void)song; }\nvoid g_update(void) {}\n"
+                           "void g_draw(void) {}\n")
+            report = checker.check([src], "g")
+            self.assertGreaterEqual(report.static_bytes["c64"], 5000)
+            # the runtime's own headers are not the game's data
+            self.assertLess(report.static_bytes["c64"], 5100)
+
+    def test_cart_estimate_keeps_strings_and_largest_function(self):
+        """drumfight: string literals stay in RAM when the code moves to flash;
+        tetris_graphics (recompiled): a function larger than a bank cannot move."""
+        def est(body):
+            with tempfile.TemporaryDirectory() as tmp:
+                src = Path(tmp) / "game.c"
+                src.write_text('#include "prg32.h"\n' + body +
+                               "void g_init(void) {}\nvoid g_update(void) {}\n"
+                               "void g_draw(void) {}\n")
+                return checker.check([src], "g").c64_estimate
+        plain = est('void f(void) { prg32_gfx_text8(0, 0, "", 1, 0); }\n')
+        text = est('void f(void) { prg32_gfx_text8(0, 0, "' + "x" * 300 + '\\n", 1, 0); }\n')
+        self.assertEqual(text["cart_total"] - plain["cart_total"], 301)
+        self.assertEqual(text["total"], plain["total"])
+        self.assertEqual(plain["largest"][1], "f")
+
+
+class TestEasyFlash(unittest.TestCase):
+    """The EasyFlash builder's pieces (prg32retro/c64_cart.py)."""
+
+    ASM = """\t.import\t\t_prg32_gfx_clear
+\t.export\t\t_g_draw
+
+.segment\t"RODATA"
+S0001:\t.byte\t$41,$00
+
+; ---------------------------------------------------------------
+; static void __near__ helper (void)
+; ---------------------------------------------------------------
+
+.segment\t"CODE"
+
+.proc\t_helper: near
+
+.segment\t"CODE"
+
+\tlda     #$00
+\tjmp     _prg32_gfx_clear
+
+.endproc
+
+.segment\t"CODE"
+
+.proc\t_g_draw: near
+
+.segment\t"BSS"
+L0002:\t.res\t1,$00
+.segment\t"CODE"
+
+\tjsr     _helper
+\tjsr     pushax
+\trts
+
+.endproc
+"""
+
+    def test_bank_module(self):
+        from prg32retro import c64_cart as cc
+        self.assertEqual(cc.procs(self.ASM), ["_helper", "_g_draw"])
+        out, segs, offs = cc.bank_module(self.ASM, "7", {"_helper", "_g_draw"})
+        self.assertEqual(segs, ["B7_0", "B7_1"])
+        self.assertEqual(offs, {"_prg32_gfx_clear"})                 # RAM code, called from flash
+        self.assertIn("jmp     _prg32_gfx_clear__off", out)
+        self.assertIn("jsr     _helper\n", out)                       # through the stub
+        self.assertIn("jsr     pushax", out)                          # cc65 helpers stay direct
+        self.assertIn(".proc\t_g_draw__b: near", out)
+        self.assertIn("_g_draw:\n\tsta\trt_far_a", out)
+        self.assertIn("lda\t#<.bank(_g_draw__b)", out)
+        self.assertEqual(out.count('.segment\t"B7_1"'), 2)           # before the proc, after BSS
+        self.assertIn('.segment\t"BSS"', out)
+        self.assertIn('.segment\t"RODATA"', out)
+
+    def test_pack(self):
+        from prg32retro import c64_cart as cc
+        where = cc.pack({"a": 5000, "b": 4000, "c": 3000, "d": 100})
+        self.assertEqual(where["a"], cc.FIRST_CODE_BANK)
+        self.assertEqual(where["c"], cc.FIRST_CODE_BANK)              # 5000 + 3000 fit one bank
+        self.assertEqual(where["b"], cc.FIRST_CODE_BANK + 1)
+        with self.assertRaises(cc.CartError):
+            cc.pack({"huge": 9000})
+
+    def test_crt_layout(self):
+        from prg32retro import c64_cart as cc
+        prg = b"\x01\x08\x0b\x08\x0a\x00\x9e2061\x00\x00\x00" + bytes(20000)
+        self.assertEqual(cc.sys_address(prg), 2061)
+        with tempfile.TemporaryDirectory() as tmp:
+            crt = Path(tmp) / "t.crt"
+            cc.write_crt(crt, "my game", b"\x11" * 8192, b"\x22" * 8192, prg, {3: b"\x33" * 10})
+            data = crt.read_bytes()
+        self.assertEqual(data[:16], b"C64 CARTRIDGE   ")
+        self.assertEqual(struct.unpack(">IHHBB", data[16:26]), (0x40, 0x0100, 32, 1, 0))
+        self.assertEqual(data[32:39], b"MY GAME")
+        chips = []
+        off = 0x40
+        while off < len(data):
+            self.assertEqual(data[off:off + 4], b"CHIP")
+            size, kind, bank, addr, n = struct.unpack(">IHHHH", data[off + 4:off + 16])
+            chips.append((bank, addr, data[off + 16]))
+            off += size
+        self.assertEqual(chips, [(0, 0x8000, 0x11), (0, 0xA000, 0x22), (1, 0x8000, 0x0b),
+                                 (1, 0xA000, 0), (2, 0x8000, 0), (2, 0xA000, 0xFF), (3, 0x8000, 0x33)])
+        with self.assertRaises(cc.CartError):
+            cc.sys_address(b"\x00\xc0" + bytes(40))
 
 
 class TestSoftFloat(unittest.TestCase):
@@ -293,7 +426,7 @@ class TestAmigaContainers(unittest.TestCase):
         words = struct.unpack(">%dI" % (len(data) // 4), data)
         self.assertEqual(words[0], 0x3F3)                      # HUNK_HEADER
         self.assertEqual(words[5] & 0x3FFFFFFF, (16 + 1000 + 3) // 4)
-        self.assertTrue(words[5] & 0x40000000)                  # chip RAM
+        self.assertEqual(words[5] & 0xC0000000, 0)              # MEMF_ANY: fast RAM if any
         self.assertEqual(words[6:8], (0x3E9, 4))                # HUNK_CODE, 4 longs
         self.assertEqual(words[12:15], (0x3EC, 2, 0))           # RELOC32: 2 in hunk 0
         self.assertEqual(words[15:17], (4, 8))
@@ -439,6 +572,25 @@ class TestInEmulator(unittest.TestCase):
             prg = target_c64.build(proj, Path(tmp) / "w" / "c64", Path(tmp) / "out")[0]
             png = Path(tmp) / "c64.png"
             subprocess.run([sys.executable, str(ROOT / "tools" / "screenshot.py"), str(prg), str(png),
+                            "--roms", str(self.ROMS), "--cycles", "40000000"], check=True,
+                           stdout=subprocess.DEVNULL)
+            self.assert_retro_probe(png, 256)
+
+    @unittest.skipUnless(HAVE_CC65, "no cc65")
+    def test_c64_easyflash_cartridge(self):
+        """Brief 4.3: the same probe as an EasyFlash .crt, every function of the
+        cartridge, prg32_common.c and the sprite modules running from flash."""
+        import shutil
+        import subprocess
+        if not shutil.which("x64sc") or not (self.ROMS / "kernal_generic.rom").exists():
+            self.skipTest("needs VICE and the Open ROMs (the pinned image has both)")
+        from prg32retro import target_c64
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = project.load(HERE / "carts" / "retro", Path(tmp) / "w")
+            crt = target_c64.build(proj, Path(tmp) / "w" / "c64", Path(tmp) / "out", cart="easyflash")[0]
+            self.assertEqual(crt.suffix, ".crt")
+            png = Path(tmp) / "c64.png"
+            subprocess.run([sys.executable, str(ROOT / "tools" / "screenshot.py"), str(crt), str(png),
                             "--roms", str(self.ROMS), "--cycles", "40000000"], check=True,
                            stdout=subprocess.DEVNULL)
             self.assert_retro_probe(png, 256)

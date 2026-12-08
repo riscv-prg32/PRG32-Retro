@@ -45,10 +45,22 @@ def od65(obj: Path) -> dict:
     seg = {m[0]: int(m[1]) for m in re.findall(r"^\s+(\w+):\s+(\d+)\s*$", sizes, re.M)}
     return {
         "main": sum(n for s, n in seg.items() if s not in HIGH | SKIP),
+        "code": seg.get("CODE", 0),
         "high": {s: n for s, n in seg.items() if s in HIGH and n},
         "exports": sorted({n for n in re.findall(r'Name:\s*"([^"]+)"', exports)}),
         "imports": sorted({n for n in re.findall(r'Name:\s*"([^"]+)"', imports)}),
     }
+
+
+def functions(src: Path, work: Path) -> int:
+    """How many functions cc65 emits for a runtime source (EasyFlash stubs)."""
+    from prg32retro import c64_cart, runtime_build as rb
+    out = work / (src.stem + ".s")
+    inc = target_c64.RUNTIME / "include"
+    subprocess.run([toolchain.find_cl65().path, "-t", "c64", "-Oirs", "-I", str(inc), "-I",
+                    str(target_c64.RUNTIME / "common"), "-Cl", *rb.entry_defines("demo"), "-S",
+                    "-o", str(out), str(src)], check=True, capture_output=True)
+    return len(c64_cart.procs(out.read_text(encoding="utf-8")))
 
 
 def measure() -> dict:
@@ -57,11 +69,15 @@ def measure() -> dict:
         proj = project.load(ROOT / "tests" / "data" / "demo" / "game.c", work)
         target_c64.build(proj, work / "c64", Path(tmp) / "out")
         objs = sorted((work / "c64").glob("rt*.o")) + sorted((work / "c64").glob("lib_*.o"))
-        core = {"main": 0, "high": {}, "imports": set()}
+        core = {"main": 0, "high": {}, "imports": set(),
+                # EasyFlash builds move prg32_common.c into flash (c64_cart.py)
+                "banked_code": od65(work / "c64" / "rt0_prg32_common.o")["code"],
+                "banked_funcs": functions(target_c64.RUNTIME / "common" / "prg32_common.c", Path(tmp))}
         modules = {}
         for o in objs:
             info = od65(o)
             name = re.sub(r"^(rt\d+_|lib_)", "", o.stem)
+            info.setdefault("code", 0)
             if o.stem.startswith("rt"):
                 if name == "build_config":       # depends on the audio block: added per game
                     continue
@@ -70,6 +86,8 @@ def measure() -> dict:
                 for s, n in info["high"].items():
                     core["high"][s] = core["high"].get(s, 0) + n
             else:
+                src = target_c64.RUNTIME / ("c64" if name.startswith("c64_") else "common") / f"{name}.c"
+                info["funcs"] = functions(src, Path(tmp))
                 modules[name] = info
     # Keep only the imports that another runtime module satisfies.
     owner = {e: m for m, i in modules.items() for e in i["exports"]}

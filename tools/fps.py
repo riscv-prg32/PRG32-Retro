@@ -97,7 +97,9 @@ def c64_counters(prg: Path, labels: dict, roms: Path, first_ms=5000, span_ms=300
     import screenshot
     vice = shutil.which("x64sc")
     cmd = [vice, "-default", "-warp", "-sounddev", "dummy", "-remotemonitor",
-           "-remotemonitoraddress", f"127.0.0.1:{port}", "-autostartprgmode", "1", "-autostart", str(prg)]
+           "-remotemonitoraddress", f"127.0.0.1:{port}"]
+    cmd += (["-cartcrt", str(prg)] if prg.suffix == ".crt"           # EasyFlash: boots itself
+            else ["-autostartprgmode", "1", "-autostart", str(prg)])
     for opt, names in (("-kernal", ["kernal_generic.rom", "kernal"]), ("-basic", ["basic_generic.rom", "basic"]),
                        ("-chargen", ["chargen_openroms.rom", "chargen"])):
         f = screenshot._first(roms, names)
@@ -146,8 +148,8 @@ def build(path: Path, extra: list[str], target: str, out: Path, probe=True,
     cmd = [sys.executable, "-m", "prg32retro", "build", str(path), *extra, "--target", target,
            "--out", str(out)] + (["--keep-work", str(work)] if work else [])
     run = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
-    suffix = "-c64.prg" if target == "c64" else "-amiga.adf"
-    files = sorted(out.glob(f"*{suffix}"))
+    suffixes = ["-c64.prg", "-c64.crt"] if target == "c64" else ["-amiga.adf"]
+    files = sorted(f for suffix in suffixes for f in out.glob(f"*{suffix}"))
     return files[0] if run.returncode == 0 and files else None
 
 
