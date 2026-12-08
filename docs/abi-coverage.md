@@ -208,6 +208,7 @@ Every public type of the PRG32 headers is declared with the same members in `prg
 
 | type | header | C64 | Amiga | host |
 |---|---|---|---|---|
+| `prg32_abi_table_t` | prg32_abi.h | native | native | native |
 | `prg32_anim_sprite_t` | prg32.h | native | native | native |
 | `prg32_audio_command_t` | prg32_audio.h | native | native | native |
 | `prg32_audio_config_t` | prg32_audio.h | native | native | native |
@@ -234,6 +235,8 @@ Every public type of the PRG32 headers is declared with the same members in `prg
 | `prg32_sample_desc_t` | prg32_audio.h | native | native | native |
 | `prg32_save_caps_t` | prg32.h | native | native | native |
 | `prg32_save_info_t` | prg32.h | native | native | native |
+| `prg32_save_reader_t` | prg32_save_data.h | native | native | native |
+| `prg32_save_writer_t` | prg32_save_data.h | native | native | native |
 | `prg32_score_t` | prg32.h | native | native | native |
 | `prg32_u64_t` | prg32.h | native | native | native |
 | `prg32_wifi_config_t` | prg32.h | native | native | native |
