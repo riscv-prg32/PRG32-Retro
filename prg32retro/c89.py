@@ -53,9 +53,12 @@ typedef int ptrdiff_t;
 """,
     "stdbool.h": """#ifndef _STDBOOL_H
 #define _STDBOOL_H
+#ifndef __bool_true_false_are_defined
 typedef unsigned char bool;
 #define true 1
 #define false 0
+#define __bool_true_false_are_defined 1
+#endif
 #endif
 """,
     "string.h": """#ifndef _STRING_H
@@ -189,9 +192,6 @@ def _transform(node):
         node.init = node.init.init
     if isinstance(node, c_ast.Decl):
         node.funcspec = [s for s in node.funcspec if s != "inline"]
-        if isinstance(node.init, c_ast.InitList) and any(
-                isinstance(e, c_ast.NamedInitializer) for e in node.init.exprs):
-            raise Unsupported(f"{node.coord}: designated initializers are not supported by cc65")
     if isinstance(node, c_ast.For) and isinstance(node.init, c_ast.DeclList):
         decls = list(node.init.decls)
         node.init = None
@@ -243,6 +243,302 @@ def _reject_leftovers(ast):
     _Leftovers().visit(ast)
 
 
+# ---- designated initializers -> positional (brief 6.13) ----
+
+class _Types:
+    """Typedefs, structure tags, enum constants and function prototypes of a translation unit."""
+
+    def __init__(self, ast):
+        self.typedefs, self.tags, self.enums, self.funcs = {}, {}, set(), {}
+        for node in _walk(ast):
+            if isinstance(node, c_ast.Typedef):
+                self.typedefs[node.name] = node.type
+            if isinstance(node, (c_ast.Struct, c_ast.Union)) and node.name and node.decls:
+                self.tags[node.name] = node
+            if isinstance(node, c_ast.Enumerator):
+                self.enums.add(node.name)
+            if isinstance(node, c_ast.Decl) and isinstance(node.type, c_ast.FuncDecl):
+                self.funcs[node.name] = node.type
+
+    def resolve(self, t):
+        """Strip TypeDecl/typedef layers down to a Struct, Union, ArrayDecl, PtrDecl or IdentifierType."""
+        for _ in range(32):
+            if isinstance(t, c_ast.TypeDecl):
+                t = t.type
+            elif isinstance(t, c_ast.Typename):
+                t = t.type
+            elif isinstance(t, c_ast.IdentifierType) and len(t.names) == 1 and t.names[0] in self.typedefs:
+                t = self.typedefs[t.names[0]]
+            elif isinstance(t, (c_ast.Struct, c_ast.Union)) and not t.decls and t.name in self.tags:
+                t = self.tags[t.name]
+            else:
+                return t
+        return t
+
+    def is_bool(self, t) -> bool:
+        t0 = t
+        for _ in range(32):
+            if isinstance(t0, (c_ast.TypeDecl, c_ast.Typename)):
+                t0 = t0.type
+                continue
+            if isinstance(t0, c_ast.IdentifierType):
+                if t0.names in (["_Bool"], ["bool"]):
+                    return True
+                if len(t0.names) == 1 and t0.names[0] in self.typedefs:
+                    t0 = self.typedefs[t0.names[0]]
+                    continue
+            return False
+        return False
+
+
+def _walk(node):
+    stack = [node]
+    while stack:
+        n = stack.pop()
+        yield n
+        stack.extend(c for _, c in n.children())
+
+
+def _zero():
+    return c_ast.Constant("int", "0")
+
+
+def _positional(init, t, types: _Types, coord):
+    """An InitList for type t without designators."""
+    if not isinstance(init, c_ast.InitList):
+        return init
+    rt = types.resolve(t)
+    if isinstance(rt, c_ast.ArrayDecl):
+        elem = rt.type
+        slots: dict[int, object] = {}
+        pos = 0
+        for e in init.exprs:
+            if isinstance(e, c_ast.NamedInitializer):
+                first = e.name[0]
+                idx = _const_index(first, types, coord)
+                if idx is None:
+                    raise Unsupported(f"{coord}: array designator is not a constant")
+                pos = idx
+                value = _designated_value(e, slots.get(pos), elem, types, coord)
+            else:
+                value = _positional(e, elem, types, coord)
+            slots[pos] = value
+            pos += 1
+        return _fill(slots, elem, types, init.coord)
+    if isinstance(rt, (c_ast.Struct, c_ast.Union)):
+        fields = rt.decls or []
+        names = [d.name for d in fields]
+        slots, pos = {}, 0
+        for e in init.exprs:
+            if isinstance(e, c_ast.NamedInitializer):
+                first = e.name[0]
+                if not isinstance(first, c_ast.ID) or first.name not in names:
+                    raise Unsupported(f"{coord}: unknown member in designated initializer")
+                pos = names.index(first.name)
+                if isinstance(rt, c_ast.Union) and pos != 0:
+                    raise Unsupported(f"{coord}: a union initialised through a member other than the "
+                                      "first has no C89 form")
+                value = _designated_value(e, slots.get(pos), fields[pos].type, types, coord)
+            else:
+                if pos >= len(fields):
+                    break
+                value = _positional(e, fields[pos].type, types, coord)
+            slots[pos] = value
+            pos += 1
+        return _fill(slots, None, types, init.coord, [f.type for f in fields])
+    return init
+
+
+def _designated_value(e, previous, t, types, coord):
+    """Value for a (possibly chained) designator: .a.b = v or [i].x = v."""
+    if len(e.name) == 1:
+        return _positional(e.expr, t, types, coord)
+    inner = c_ast.NamedInitializer(e.name[1:], e.expr)
+    base = previous if isinstance(previous, c_ast.InitList) else c_ast.InitList([])
+    merged = c_ast.InitList(list(_relabel(base, t, types)) + [inner])
+    return _positional(merged, t, types, coord)
+
+
+def _relabel(init, t, types):
+    """Positional elements of an already converted InitList, as designators again."""
+    rt = types.resolve(t)
+    for i, e in enumerate(init.exprs):
+        if isinstance(rt, (c_ast.Struct, c_ast.Union)):
+            yield c_ast.NamedInitializer([c_ast.ID(rt.decls[i].name)], e)
+        else:
+            yield c_ast.NamedInitializer([c_ast.Constant("int", str(i))], e)
+
+
+def _const_index(node, types, coord):
+    from .checker import _const
+    try:
+        return _const(node)
+    except Exception:
+        return None
+
+
+def _fill(slots, elem, types, coord, elems=None):
+    if not slots:
+        return c_ast.InitList([_zero()], coord)
+    n = max(slots) + 1
+    out = []
+    for i in range(n):
+        if i in slots:
+            out.append(slots[i])
+        else:
+            t = elems[i] if elems is not None else elem
+            rt = types.resolve(t)
+            out.append(c_ast.InitList([_zero()]) if isinstance(rt, (c_ast.Struct, c_ast.Union, c_ast.ArrayDecl))
+                       else _zero())
+    return c_ast.InitList(out, coord)
+
+
+class _Designators(c_ast.NodeVisitor):
+    def __init__(self, types: _Types):
+        self.types = types
+
+    def visit_Decl(self, node):
+        if isinstance(node.init, c_ast.InitList):
+            node.init = _positional(node.init, node.type, self.types, node.coord)
+        self.generic_visit(node)
+
+    def visit_CompoundLiteral(self, node):
+        if isinstance(node.init, c_ast.InitList):
+            node.init = _positional(node.init, node.type, self.types, node.coord)
+        self.generic_visit(node)
+
+
+# ---- _Bool: C99 converts any non-zero value to 1 (brief 6.13) ----
+
+def _bang(expr):
+    if isinstance(expr, c_ast.Constant) and expr.type == "int":
+        try:
+            return c_ast.Constant("int", "1" if int(expr.value.rstrip("uUlL"), 0) else "0")
+        except ValueError:
+            pass
+    return c_ast.UnaryOp("!", c_ast.UnaryOp("!", expr))
+
+
+def _bang_init(init, t, types):
+    """Normalise the bool members of an already positional initializer."""
+    if not isinstance(init, c_ast.InitList):
+        return _bang(init) if types.is_bool(t) else init
+    rt = types.resolve(t)
+    if isinstance(rt, c_ast.ArrayDecl):
+        init.exprs = [_bang_init(e, rt.type, types) for e in init.exprs]
+    elif isinstance(rt, (c_ast.Struct, c_ast.Union)):
+        fields = rt.decls or []
+        init.exprs = [_bang_init(e, fields[i].type, types) if i < len(fields) else e
+                      for i, e in enumerate(init.exprs)]
+    return init
+
+
+class _Bools(c_ast.NodeVisitor):
+    """cc65 has no _Bool; bool is unsigned char there. Every store into a bool is
+    normalised with !!: declarations, assignments (compound ones too), returns
+    of bool functions and arguments of bool parameters."""
+
+    def __init__(self, types: _Types):
+        self.types = types
+        self.scopes = [set()]
+        self.fields = set()
+        self.ret_bool = False
+
+    def bool_name(self, name):
+        return any(name in s for s in self.scopes)
+
+    def visit_IdentifierType(self, node):
+        if node.names == ["_Bool"]:
+            node.names = ["unsigned", "char"]
+
+    def visit_Struct(self, node):
+        for d in node.decls or []:
+            if self.types.is_bool(d.type):
+                self.fields.add(d.name)
+        self.generic_visit(node)
+
+    def visit_Decl(self, node):
+        if node.name and not isinstance(node.type, c_ast.FuncDecl) and self.types.is_bool(node.type):
+            self.scopes[-1].add(node.name)
+            if node.init is not None and not isinstance(node.init, c_ast.InitList):
+                node.init = _bang(node.init)
+        if isinstance(node.init, c_ast.InitList):
+            node.init = _bang_init(node.init, node.type, self.types)
+        self.generic_visit(node)
+
+    def visit_FuncDef(self, node):
+        prev = self.ret_bool
+        self.ret_bool = self.types.is_bool(node.decl.type.type)
+        self.scopes.append(set())
+        params = node.decl.type.args.params if node.decl.type.args else []
+        for p in params:
+            if isinstance(p, c_ast.Decl) and self.types.is_bool(p.type):
+                self.scopes[-1].add(p.name)
+        self.generic_visit(node)
+        self.scopes.pop()
+        self.ret_bool = prev
+
+    def visit_Compound(self, node):
+        self.scopes.append(set())
+        self.generic_visit(node)
+        self.scopes.pop()
+
+    def _is_bool_lvalue(self, lv) -> bool:
+        if isinstance(lv, c_ast.ID):
+            return self.bool_name(lv.name)
+        if isinstance(lv, c_ast.StructRef):
+            return lv.field.name in self.fields
+        return False
+
+    def visit_Assignment(self, node):
+        self.generic_visit(node)
+        if self._is_bool_lvalue(node.lvalue):
+            if node.op == "=":
+                node.rvalue = _bang(node.rvalue)
+            else:
+                op = node.op[:-1]
+                node.rvalue = _bang(c_ast.BinaryOp(op, copy.deepcopy(node.lvalue), node.rvalue))
+                node.op = "="
+
+    def visit_Return(self, node):
+        self.generic_visit(node)
+        if self.ret_bool and node.expr is not None:
+            node.expr = _bang(node.expr)
+
+    def visit_FuncCall(self, node):
+        self.generic_visit(node)
+        if isinstance(node.name, c_ast.ID) and node.args and node.name.name in self.types.funcs:
+            fd = self.types.funcs[node.name.name]
+            params = fd.args.params if fd.args else []
+            for i, p in enumerate(params):
+                if i < len(node.args.exprs) and isinstance(p, (c_ast.Decl, c_ast.Typename)) \
+                        and self.types.is_bool(p.type):
+                    node.args.exprs[i] = _bang(node.args.exprs[i])
+
+
+# ---- variable-length arrays have no C89 form ----
+
+class _VLAs(c_ast.NodeVisitor):
+    def __init__(self, types: _Types):
+        self.types = types
+        self.depth = 0
+
+    def visit_FuncDef(self, node):
+        self.depth += 1
+        self.generic_visit(node.body)
+        self.depth -= 1
+
+    def visit_ArrayDecl(self, node):
+        if self.depth and node.dim is not None:
+            for n in _walk(node.dim):
+                if isinstance(n, c_ast.ID) and n.name not in self.types.enums:
+                    raise Unsupported(f"{node.dim.coord}: variable-length array: its size '{n.name}' "
+                                      "is not a constant, and cc65 has no VLAs")
+                if isinstance(n, c_ast.FuncCall):
+                    raise Unsupported(f"{node.dim.coord}: variable-length array (cc65 has no VLAs)")
+        self.generic_visit(node)
+
+
 def to_c89(source: Path, include_dirs: list[Path], work: Path, defines: list[str] | None = None,
            widen_int: bool = True) -> str:
     _temp_counter[0] = 0          # same input, same output
@@ -251,6 +547,10 @@ def to_c89(source: Path, include_dirs: list[Path], work: Path, defines: list[str
         ast = c_parser.CParser().parse(text, filename=str(source))
     except Exception as exc:  # pycparser raises ParseError with file:line
         raise Unsupported(f"cannot parse {source.name}: {exc}") from exc
+    types = _Types(ast)
+    _VLAs(types).visit(ast)
+    _Designators(types).visit(ast)
+    _Bools(types).visit(ast)
     ast = _transform(ast)
     _reject_leftovers(ast)
     if widen_int:

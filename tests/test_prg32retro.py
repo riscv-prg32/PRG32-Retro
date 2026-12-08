@@ -77,6 +77,76 @@ class TestC89(unittest.TestCase):
         self.assertEqual(rel.split("*/", 1)[1], self.convert().split("*/", 1)[1])
 
 
+class TestC99Gaps(unittest.TestCase):
+    """Brief 6.13: C99 forms cc65 lacks are rewritten, with C99 meaning kept."""
+
+    SRC = DATA / "c99" / "game.c"
+
+    def convert(self, widen=True):
+        with tempfile.TemporaryDirectory() as tmp:
+            return c89.to_c89(self.SRC, [INCLUDE, self.SRC.parent], Path(tmp), widen_int=widen)
+
+    def test_designated_initializers_become_positional(self):
+        text = self.convert()
+        self.assertIn('hero = {"hero", {0, 7}, 0, 1}', text)
+        self.assertIn("table[LEVELS] = {1, 0, 20}", text)
+        self.assertIn("mobs[2] = {{0}, {0, {9}, 3}}", text)
+
+    def test_bool_is_normalised(self):
+        text = self.convert()
+        self.assertNotIn("_Bool", text)
+        self.assertIn("flag = 1;", text)               # flag = 42
+        self.assertIn("flag = !(!(flag & 6))", text)   # flag &= 6
+        self.assertIn("set(!(!(score + 2)))", text)    # bool parameter
+        self.assertIn("return !(!v)", text)            # bool function
+
+    def test_vla_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "vla.c"
+            src.write_text("void f(int n) { char buf[n]; buf[0] = 0; }\n")
+            with self.assertRaisesRegex(c89.Unsupported, "variable-length array"):
+                c89.to_c89(src, [INCLUDE], Path(tmp))
+
+    def test_union_through_second_member_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "u.c"
+            src.write_text("union u { int a; char b; }; static union u x = { .b = 1 };\n")
+            with self.assertRaisesRegex(c89.Unsupported, "union"):
+                c89.to_c89(src, [INCLUDE], Path(tmp))
+
+    def test_same_result_as_c99(self):
+        """The C89 form, compiled as C89, computes what the C99 original does."""
+        import shutil
+        import subprocess
+        cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+        if not cc:
+            self.skipTest("no host C compiler")
+        main = ("#include <stdio.h>\nint shown;\nvoid prg32_gfx_clear(int c) { shown = c; }\n"
+                "void c99_init(void); void c99_update(void); void c99_draw(void);\n"
+                "int main(void) { int i; c99_init(); for (i = 0; i < 3; ++i) { c99_update(); c99_draw();"
+                " printf(\"%d \", shown); } return 0; }\n")
+        out = []
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            (t / "main.c").write_text(main)
+            (t / "c89.c").write_text(self.convert(widen=False))
+            for name, src, std in (("c99", self.SRC, "-std=c99"), ("c89", t / "c89.c", "-std=c89")):
+                exe = t / name
+                subprocess.run([cc, std, "-w", "-I", str(INCLUDE), "-o", str(exe), str(src),
+                                str(t / "main.c")], check=True)
+                out.append(subprocess.run([str(exe)], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out[0], out[1])
+
+    @unittest.skipUnless(HAVE_CC65, "no cc65")
+    def test_cc65_compiles_it(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "c99.c"
+            src.write_text(self.convert())
+            subprocess.run([toolchain.find_cl65().path, "-t", "c64", "-c", "-I", str(INCLUDE),
+                            "-o", str(Path(tmp) / "c99.o"), str(src)], check=True)
+
+
 class TestChecker(unittest.TestCase):
     def test_supported_game(self):
         report = checker.check([DATA / "demo" / "game.c"], "demo")
