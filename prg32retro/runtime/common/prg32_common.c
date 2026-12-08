@@ -298,7 +298,34 @@ void rt_wait_ms(uint32_t ms) {
     }
 }
 
+#ifdef PRG32_FPS_PROBE
+/* Evaluation build only (tools/fps.py): every two seconds, one line
+   "@fps <frames> <ms>" through the debug channel (the Amiga serial port).
+   About 15 ms every two seconds, so the measured rate is the game's own. */
+static void probe_num(uint32_t v) {
+    char t[10];
+    int n = 0;
+    do { t[n++] = (char)('0' + v % 10u); v /= 10u; } while (v);
+    while (n) rt_debug_putc(t[--n]);
+}
+static void probe_line(void) {
+    static uint32_t last;
+    const char *p = "@fps ";
+    uint32_t now = prg32_ticks_ms();
+    if (rt_frame_count && now - last < 2000u) return;
+    last = now;
+    while (*p) rt_debug_putc(*p++);
+    probe_num(rt_frame_count);
+    rt_debug_putc(' ');
+    probe_num(now);
+    rt_debug_putc('\n');
+}
+#endif
+
 void rt_show_frame(void) {
+#ifdef PRG32_FPS_PROBE
+    probe_line();
+#endif
     if (rt_hook_frame) rt_hook_frame();
     rt_service();
     rt_present();

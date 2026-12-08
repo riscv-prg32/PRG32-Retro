@@ -2,6 +2,7 @@
 generated build_config.c (embedded audio block, buzzer mode, boot hooks)."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
@@ -23,8 +24,11 @@ def common_sources() -> list[Path]:
 
 
 def entry_defines(prefix: str) -> list[str]:
-    return [f"-DPRG32_ENTRY_INIT={prefix}_init", f"-DPRG32_ENTRY_UPDATE={prefix}_update",
+    defs = [f"-DPRG32_ENTRY_INIT={prefix}_init", f"-DPRG32_ENTRY_UPDATE={prefix}_update",
             f"-DPRG32_ENTRY_DRAW={prefix}_draw"]
+    if os.environ.get("PRG32_RETRO_FPS_PROBE"):    # tools/fps.py: frame-rate probe (docs/evaluation.md)
+        defs.append("-DPRG32_FPS_PROBE")
+    return defs
 
 
 def _c_bytes(data: bytes) -> str:

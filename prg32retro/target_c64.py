@@ -77,7 +77,7 @@ def build(project: Project, work: Path, dist: Path, int_bits: int = 32,
     _run([ar65, "a", str(lib), *map(str, lib_objs)], cwd=work)
     objs.append(lib)
     try:
-        _run([cl65, "-t", "c64", "-C", str(RUNTIME / "c64" / "c64.cfg"), "-m", str(mapfile),
+        _run([cl65, "-t", "c64", "-C", str(RUNTIME / "c64" / "c64.cfg"), "-m", str(mapfile), "-Ln", str(work / "c64.lbl"),
               "-o", str(prg), *map(str, objs)], cwd=work)
     except BuildError as exc:
         msg = str(exc)
