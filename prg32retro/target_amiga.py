@@ -68,7 +68,7 @@ def compile_and_link(project: Project, work: Path, m68k_prefix: str | None = Non
     config = rb.write_build_config(work, audio_block, buzzer_blocking)
     units = [(s, [s.parent]) for s in project.sources] + [
         (m, []) for m in rb.common_sources()] + [
-        (RUNTIME / "amiga" / "amiga.c", []), (config, [])]
+        (RUNTIME / "amiga" / "amiga.c", []), (RUNTIME / "amiga" / "softfp.c", []), (config, [])]
     for i, (src, extra) in enumerate(units):
         obj = work / f"{i:02d}_{src.stem}.o"
         cmd = [gcc, *CFLAGS, *defs, *inc]
