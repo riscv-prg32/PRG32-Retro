@@ -450,9 +450,11 @@ static uint32_t rv_guest(const void *p) {
 #ifdef RV_BIG
     if (b >= rv_sw16 && b < rv_sw16 + RV_MEM_SIZE) return RV_BASE + (uint32_t)(b - rv_sw16);
 #endif
-    for (i = 0; i < 4; ++i)
-        if ((const uint8_t *)&rv_spr[i] == (const uint8_t *)((size_t)b & ~(size_t)3))
-            return rv_spr_g[i] | ((uint32_t)(size_t)b & 3u);
+    for (i = 0; i < 4; ++i) {
+        if (!rv_spr_g[i]) continue;
+        if (p == (const void *)PRG32_SPRITE_INDEXED(&rv_spr[i])) return rv_spr_g[i] | 1u;
+        if (p == (const void *)PRG32_SPRITE_BITPLANES(&rv_spr[i])) return rv_spr_g[i] | 3u;
+    }
     return 0;
 }
 
@@ -527,8 +529,9 @@ static void rv_debug_format(void) {
 """
 
 SPRITE_PTR = r"""
-/* 16-bit sprite frames, or a tagged pointer to a compact indexed asset
- * (bit 0 set: indexed; then bit 1: planar), whose descriptor is translated here. */
+/* 16-bit sprite frames, or a guest tagged pointer to a compact indexed asset
+ * (bit 0 set: indexed; then bit 1: planar, as on the firmware), whose
+ * descriptor is translated here and handed to the runtime as a host tag. */
 static const void *rv_sprite_ptr(uint32_t g) {
     unsigned char i;
     if (!(g & 1u)) return rv_host16(g);
@@ -536,7 +539,7 @@ static const void *rv_sprite_ptr(uint32_t g) {
     if (i == 4) { i = rv_spr_next; rv_spr_next = (unsigned char)((rv_spr_next + 1) & 3); }
     rv_spr_g[i] = g & ~3UL;
     rv_in_prg32_indexed_sprite_t(g & ~3UL, &rv_spr[i]);
-    return (const void *)((size_t)&rv_spr[i] | (size_t)(g & 3u));
+    return (g & 2u) ? PRG32_SPRITE_BITPLANES(&rv_spr[i]) : PRG32_SPRITE_INDEXED(&rv_spr[i]);
 }
 """
 

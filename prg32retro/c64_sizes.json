@@ -6,7 +6,7 @@
   "high": {
    "HIBSS": 6776
   },
-  "main": 16433,
+  "main": 16434,
   "needs": []
  },
  "high_limits": {
@@ -250,10 +250,11 @@
     "prg32_sprite_draw_24x24",
     "prg32_sprite_draw_bitplanes",
     "prg32_sprite_draw_frame",
-    "prg32_sprite_draw_indexed"
+    "prg32_sprite_draw_indexed",
+    "prg32retro_sprite_tag"
    ],
    "high": {},
-   "main": 4965,
+   "main": 5486,
    "needs": []
   },
   "prg32_tile": {

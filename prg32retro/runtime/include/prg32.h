@@ -221,10 +221,16 @@ typedef struct {
   int16_t transparent_index;
 } prg32_indexed_sprite_t;
 
-#define PRG32_SPRITE_INDEXED(asset) \
-  ((const uint16_t *)((uintptr_t)(asset) | (uintptr_t)1u))
-#define PRG32_SPRITE_BITPLANES(asset) \
-  ((const uint16_t *)((uintptr_t)(asset) | (uintptr_t)3u))
+/* PRG32-retro: the firmware tags the asset's address in its low two bits,
+   which relies on RISC-V alignment. cc65 does not align uint16_t arrays and
+   m68k gcc aligns structures to 2 bytes, so a plain RGB565 array could look
+   tagged and bit 1 of an asset's address could be lost. Here a tagged pointer
+   is the address of a slot in a small table owned by the runtime
+   (prg32_sprite.c), whatever the alignment. The macros stay expressions;
+   they are no longer constant expressions. */
+const uint16_t *prg32retro_sprite_tag(const prg32_indexed_sprite_t *asset, uint8_t planar);
+#define PRG32_SPRITE_INDEXED(asset) prg32retro_sprite_tag((asset), 0)
+#define PRG32_SPRITE_BITPLANES(asset) prg32retro_sprite_tag((asset), 1)
 
 typedef struct {
   int32_t x;
