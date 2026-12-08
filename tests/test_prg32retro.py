@@ -319,13 +319,53 @@ class TestAmigaContainers(unittest.TestCase):
 
 
 class TestBuilds(unittest.TestCase):
-    def build(self, target):
+    def build(self, target, contents=False):
         from prg32retro import target_c64
         with tempfile.TemporaryDirectory() as tmp:
             proj = project.load(DATA / "demo" / "game.c", Path(tmp) / "w")
             mod = target_c64 if target == "c64" else target_amiga
             files = mod.build(proj, Path(tmp) / "w" / target, Path(tmp) / "out")
+            if contents:
+                return {f.name: f.read_bytes() for f in files}
             return {f.name: f.stat().st_size for f in files}
+
+    def assert_reproducible(self, target):
+        """Brief 6.16: another work folder, another time, the same bytes."""
+        first = self.build(target, contents=True)
+        os.environ["SOURCE_DATE_EPOCH"], old = "86400", os.environ.get("SOURCE_DATE_EPOCH")
+        try:
+            second = self.build(target, contents=True)
+        finally:
+            if old is None:
+                del os.environ["SOURCE_DATE_EPOCH"]
+            else:
+                os.environ["SOURCE_DATE_EPOCH"] = old
+        self.assertEqual(sorted(first), sorted(second))
+        for name in first:
+            self.assertEqual(first[name], second[name], name)
+
+    @unittest.skipUnless(HAVE_CC65, "no cc65")
+    def test_c64_reproducible(self):
+        self.assert_reproducible("c64")
+
+    @unittest.skipUnless(HAVE_M68K, "no m68k gcc")
+    def test_amiga_reproducible(self):
+        self.assert_reproducible("amiga")
+
+    @unittest.skipUnless(HAVE_CC65, "no cc65")
+    def test_c64_overrun_leaves_no_program(self):
+        from prg32retro import target_c64
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "big" / "game.c"
+            src.parent.mkdir()
+            src.write_text('#include "prg32.h"\nstatic unsigned char big[12000];\n'
+                           "void big_init(void) { big[0] = 1; }\nvoid big_update(void) {}\n"
+                           "void big_draw(void) { prg32_gfx_clear(big[0]); }\n")
+            proj = project.load(src, Path(tmp) / "w")
+            out = Path(tmp) / "out"
+            with self.assertRaisesRegex(target_c64.BuildError, "does not fit|bytes too many"):
+                target_c64.build(proj, Path(tmp) / "w" / "c64", out)
+            self.assertEqual(list(out.glob("*")), [])
 
     @unittest.skipUnless(HAVE_CC65, "no cc65")
     def test_c64_build(self):

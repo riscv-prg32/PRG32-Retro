@@ -84,7 +84,11 @@ def build(project: Project, work: Path, dist: Path, int_bits: int = 32,
         if "overflow" in msg.lower() or "exceeds" in msg.lower():
             msg += f"\nThe program does not fit below ${HIMEM:04X} (about 30 KB for code and data)."
         raise BuildError(msg) from exc
-    check_fit(mapfile)
+    try:
+        check_fit(mapfile)
+    except BuildError:
+        prg.unlink(missing_ok=True)   # a program that overruns the stack is no artefact
+        raise
     disk = dist / f"{project.name}-c64.d64"
     disk_name = re.sub(r"[^A-Z0-9 ]", " ", project.name.upper())[:16].strip() or "PRG32"
     file_name = re.sub(r"[^A-Z0-9 ]", " ", project.name.upper())[:16].strip() or "GAME"
