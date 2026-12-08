@@ -5,7 +5,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from . import c89, d64, toolchain
+from . import c89, d64, runtime_build as rb, toolchain
 from .project import Project
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
@@ -23,11 +23,13 @@ def _run(cmd, cwd=None):
     return out
 
 
-def build(project: Project, work: Path, dist: Path, int_bits: int = 32) -> list[Path]:
+def build(project: Project, work: Path, dist: Path, int_bits: int = 32,
+          audio_block: bytes | None = None, buzzer_blocking: bool = True) -> list[Path]:
     try:
         cl65 = toolchain.find_cl65().path
     except toolchain.ToolMissing as exc:
         raise BuildError(str(exc)) from exc
+    ar65 = str(Path(cl65).with_name("ar65" + Path(cl65).suffix))
     work.mkdir(parents=True, exist_ok=True)
     dist.mkdir(parents=True, exist_ok=True)
     inc = RUNTIME / "include"
@@ -42,7 +44,6 @@ def build(project: Project, work: Path, dist: Path, int_bits: int = 32) -> list[
         game_c.append(out)
     prg = dist / f"{project.name}-c64.prg"
     mapfile = work / "c64.map"
-    p = project.entry_prefix
     common = ["-t", "c64", "-Oirs", "-I", str(inc), "-I", str(RUNTIME / "common")]
     objs = []
     # Cartridge code: normal (reentrant) locals.
@@ -50,18 +51,33 @@ def build(project: Project, work: Path, dist: Path, int_bits: int = 32) -> list[
         obj = c.with_suffix(".o")
         _run([cl65, *common, "-c", "-o", str(obj), str(c)], cwd=work)
         objs.append(obj)
-    # Runtime: static locals (-Cl) are much faster on the 6502.
-    runtime_units = [RUNTIME / "common" / "prg32_common.c", RUNTIME / "common" / "font8.c",
-                     RUNTIME / "c64" / "c64.c", RUNTIME / "c64" / "c64_tables.c",
-                     RUNTIME / "c64" / "c64_irq.s", RUNTIME / "c64" / "c64_draw.s"]
-    for i, src in enumerate(runtime_units):
+    # Runtime: static locals (-Cl) are much faster on the 6502. The core is
+    # linked whole; the optional modules go into a library, so the linker
+    # takes only those the cartridge calls.
+    config = rb.write_build_config(work, audio_block, buzzer_blocking)
+    core = [RUNTIME / "common" / "prg32_common.c", RUNTIME / "common" / "font8.c",
+            RUNTIME / "c64" / "c64.c", RUNTIME / "c64" / "c64_tables.c",
+            RUNTIME / "c64" / "c64_irq.s", RUNTIME / "c64" / "c64_draw.s", config]
+    optional = [m for m in rb.common_sources() if m.name not in ("prg32_common.c", "font8.c")]
+    optional.append(RUNTIME / "c64" / "c64_store.c")
+    flags = ["-Cl", *rb.entry_defines(project.entry_prefix)]
+    for i, src in enumerate(core):
         obj = work / f"rt{i}_{src.stem}.o"
-        flags = ["-Cl", f"-DPRG32_ENTRY_INIT={p}_init", f"-DPRG32_ENTRY_UPDATE={p}_update",
-                 f"-DPRG32_ENTRY_DRAW={p}_draw"] if src.suffix == ".c" else []
-        _run([cl65, *common, *flags, "-c", "-o", str(obj), str(src)], cwd=work)
+        _run([cl65, *common, *(flags if src.suffix == ".c" else []), "-c", "-o", str(obj), str(src)],
+             cwd=work)
         objs.append(obj)
+    lib_objs = []
+    for src in optional:
+        obj = work / f"lib_{src.stem}.o"
+        _run([cl65, *common, *flags, "-c", "-o", str(obj), str(src)], cwd=work)
+        lib_objs.append(obj)
+    lib = work / "prg32rt.lib"
+    if lib.exists():
+        lib.unlink()
+    _run([ar65, "a", str(lib), *map(str, lib_objs)], cwd=work)
+    objs.append(lib)
     try:
-        _run([cl65, "-t", "c64", "-Wl", f"-D,__HIMEM__=0x{HIMEM:04X}", "-m", str(mapfile),
+        _run([cl65, "-t", "c64", "-C", str(RUNTIME / "c64" / "c64.cfg"), "-m", str(mapfile),
               "-o", str(prg), *map(str, objs)], cwd=work)
     except BuildError as exc:
         msg = str(exc)

@@ -15,7 +15,7 @@
         .export _paint1, _rect_cells, _glyph_cell, _clear_cells, _text_cells
         .export _tx_str
         .export _prg32_gfx_rect, _prg32_gfx_rect_indexed
-        .import _rt_index_for_rgb565, _cmap, incsp8
+        .import _rt_index_for_rgb565, _cmap, incsp8, _c64_fresh, _c64_first_draw, _dr_used
         .importzp sp
         .import _prg32_font8
 
@@ -408,7 +408,20 @@ _text_cells:
 _prg32_gfx_rect:
         jsr _rt_index_for_rgb565
 _prg32_gfx_rect_indexed:
-        tax
+        tay                     ; mark the index drawn into this buffer
+        lda _dr_used
+        sta ptr1
+        lda _dr_used+1
+        sta ptr1+1
+        lda #1
+        sta (ptr1),y
+        tya
+        ldx _c64_fresh          ; first drawing of a frame: let c64.c decide
+        beq @drawn              ; whether the buffers must be made persistent
+        pha
+        jsr _c64_first_draw
+        pla
+@drawn: tax
         lda _cmap,x
         sta _p_ci
         ldy #0
