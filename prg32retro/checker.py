@@ -19,7 +19,7 @@ class Finding:
 @dataclass
 class Report:
     used_api: dict[str, int] = field(default_factory=dict)
-    findings: dict[str, list[Finding]] = field(default_factory=lambda: {t: [] for t in TARGETS})
+    findings: dict[str, list[Finding]] = field(default_factory=lambda: {t: [] for t in TARGETS + ("host",)})
 
     def ok(self, target: str) -> bool:
         return not any(f.level == "error" for f in self.findings[target])
