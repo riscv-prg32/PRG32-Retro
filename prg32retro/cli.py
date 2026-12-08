@@ -35,7 +35,7 @@ def _check(proj):
         report.add(["c64"], "warning", "recompiled RISC-V code runs far below 30 fps on the 6510 "
                                        "and needs its image in RAM; prefer the C source")
         return report
-    return checker.check(proj.sources, proj.entry_prefix)
+    return checker.check(proj.sources, proj.entry_prefix, audio_bytes=len(proj.audio_block or b""))
 
 
 def cmd_check(args) -> int:
@@ -54,10 +54,10 @@ def cmd_check(args) -> int:
 
 def cmd_build(args) -> int:
     targets = list(checker.TARGETS) if args.target == "all" else [args.target]
-    out = Path(args.out)
+    out = Path(args.out).resolve()
     status = 0
     with tempfile.TemporaryDirectory() as tmp:
-        work = Path(args.keep_work) if args.keep_work else Path(tmp)
+        work = Path(args.keep_work).resolve() if args.keep_work else Path(tmp)
         try:
             proj = _load(args, work)
         except projmod.ProjectError as exc:
@@ -113,7 +113,7 @@ def _build_one(t, proj, work, out, args):
 def cmd_run(args) -> int:
     from . import target_host
     with tempfile.TemporaryDirectory() as tmp:
-        work = Path(args.keep_work) if args.keep_work else Path(tmp)
+        work = Path(args.keep_work).resolve() if args.keep_work else Path(tmp)
         try:
             proj = _load(args, work)
             exe = target_host.build(proj, work / "host", work / "bin",
