@@ -89,9 +89,53 @@ class TestChecker(unittest.TestCase):
         text = checker.format_report(report)
         self.assertFalse(report.ok("c64"))
         self.assertFalse(report.ok("amiga"))
-        self.assertIn("prg32_tile_define", text)
+        self.assertIn("prg32_warp_drive", text)
         self.assertIn("64-bit", text)
         self.assertIn("floating point", text)
+        # 64-bit and float are C64 limits only: the Amiga links softfp.c
+        self.assertFalse(any("64-bit" in f.message for f in report.findings["amiga"]))
+
+    def test_ast_sees_macros_pointers_and_hazards(self):
+        """Brief 6.12 (macros, aliases, function pointers), 6.2 (byte order), 6.3 (sizeof int)."""
+        report = checker.check([DATA / "ast" / "game.c"], "ast")
+        self.assertIn("prg32_gfx_clear", report.used_api)        # through a macro
+        self.assertIn("prg32_gfx_rect", report.used_api)         # as a function pointer
+        self.assertNotIn("prg32_audio_play_mod", report.used_api)  # comment
+        self.assertNotIn("prg32_save_write", report.used_api)      # string
+        amiga = " ".join(f.message for f in report.findings["amiga"])
+        c64 = " ".join(f.message for f in report.findings["c64"])
+        self.assertIn("big-endian", amiga)
+        self.assertIn("union", amiga)
+        self.assertIn("sizeof(int)", c64)
+        self.assertTrue(report.ok("c64") and report.ok("amiga"))
+        self.assertGreaterEqual(report.static_bytes["c64"], 4096)
+
+    def test_corpus_style_types_are_accepted(self):
+        """The regex checker refused every prg32_*_t type (platformer)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "game.c"
+            src.write_text('#include "prg32.h"\nstatic prg32_platform_actor_t hero;\n'
+                           "void g_init(void) { (void)hero; }\nvoid g_update(void) {}\n"
+                           "void g_draw(void) {}\n")
+            report = checker.check([src], "g")
+            self.assertTrue(report.ok("c64"), checker.format_report(report))
+
+
+class TestSoftFloat(unittest.TestCase):
+    """runtime/amiga/softfp.c against the host's IEEE arithmetic (RISC-V semantics)."""
+
+    def test_against_host(self):
+        import shutil
+        import subprocess
+        cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+        if not cc:
+            self.skipTest("no host C compiler")
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "softfp_test"
+            subprocess.run([cc, "-O1", "-ffp-contract=off", "-fno-builtin", "-w", "-o", str(exe),
+                            str(HERE / "c" / "softfp_test.c"), "-lm"], check=True)
+            run = subprocess.run([str(exe), "200000"], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stdout)
 
 
 class TestProject(unittest.TestCase):

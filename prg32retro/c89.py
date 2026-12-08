@@ -84,10 +84,10 @@ class Unsupported(Exception):
     pass
 
 
-def _fake_include_dir(work: Path) -> Path:
-    inc = work / "c89include"
+def _fake_include_dir(work: Path, headers: dict | None = None, sub: str = "c89include") -> Path:
+    inc = work / sub
     inc.mkdir(parents=True, exist_ok=True)
-    for name, text in FAKE_HEADERS.items():
+    for name, text in (headers or FAKE_HEADERS).items():
         (inc / name).write_text(text, encoding="utf-8")
     return inc
 
@@ -112,9 +112,10 @@ def source_label(source: Path) -> str:
     return Path(source).resolve().as_posix()
 
 
-def preprocess(source: Path, include_dirs: list, work: Path, defines: list) -> str:
+def preprocess(source: Path, include_dirs: list, work: Path, defines: list,
+               headers: dict | None = None, header_dir: str = "c89include") -> str:
     """Preprocess with pcpp (pure Python): the same result on every system."""
-    fake = _fake_include_dir(work)
+    fake = _fake_include_dir(work, headers, header_dir)
     pp = _Preprocessor()
     for name in ("__STDC__ 1", "__STDC_VERSION__ 199901L", "__CC65__ 1"):
         pp.define(name)
