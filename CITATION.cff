@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "If you use PRG32-retro in coursework, reports, research or teaching material, please cite it."
+title: "PRG32-retro: PRG32 cartridges on the Commodore 64 and the Amiga"
+type: software
+authors:
+  - family-names: "Montella"
+    given-names: "Raffaele"
+    affiliation: "UniParthenope"
+  - family-names: "Boscaglia"
+    given-names: "Simone"
+    affiliation: "UniParthenope"
+  - family-names: "Cafiero"
+    given-names: "Ivan"
+    affiliation: "UniParthenope"
+  - family-names: "Caramiello"
+    given-names: "Dario"
+    affiliation: "UniParthenope"
+  - family-names: "Coviello"
+    given-names: "Giuseppe"
+repository-code: "https://github.com/riscv-prg32/PRG32-Retro"
+license: "MIT"
+date-released: "2026-12-08"
+keywords:
+  - riscv
+  - commodore-64
+  - amiga
+  - static-recompilation
+  - retro-computing
+  - education
+  - reproducibility
+abstract: >-
+  PRG32-retro translates PRG32 cartridges (C, PRG32 Python, Blocks, RISC-V
+  assembly and .prg32 binaries) to the Commodore 64 and the Amiga. It
+  implements the 182-function PRG32 ABI on both machines, predicts whether a
+  game fits in the C64's RAM and builds EasyFlash cartridges with banked code
+  when it does not, and lifts RISC-V code to C with a static recompiler.
+  Every artefact is reproducible bit for bit from a pinned Docker image.
+references:
+  - type: software
+    title: "PRG32"
+    repository-code: "https://github.com/riscv-prg32/PRG32"
+    license: "MIT"
+    authors:
+      - family-names: "Montella"
+        given-names: "Raffaele"
+        affiliation: "UniParthenope"

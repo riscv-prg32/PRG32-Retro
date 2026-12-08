@@ -17,10 +17,10 @@ docker compose run --rm verify       # unit tests + corpus + checksum comparison
 | Date | 2026-12-08 |
 | Host | Apple Silicon (arm64, 16 cores, 8 GB given to Docker), image run as linux/amd64 |
 | Image build | about 10 minutes (cold cache, emulated) |
-| `test` service | 17 tests, all passed, none skipped |
-| `corpus` service | 12 projects; 10 built for both machines, 2 (platformer, wing_commander) refused by the checker |
+| `test` service | 74 tests, all passed, none skipped; coverage 85% |
+| `corpus` service | 82 projects; Amiga 82 built; C64 52 built (24 .prg, 28 EasyFlash .crt), 30 rejected by the checker with their cause (docs/evaluation.md) |
 | Determinism | two consecutive `corpus` runs produced byte-identical `SHA256SUMS` |
-| Golden | `golden.sha256`: 40 artefacts |
+| Golden | `golden.sha256`: 240 artefacts |
 | Tools | `environment.txt` |
 
 ## Files

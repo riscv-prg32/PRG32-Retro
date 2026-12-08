@@ -1,0 +1,218 @@
+[
+ {
+  "project": "asteroids",
+  "cc65": {
+   "code": 671,
+   "cycles": 163343,
+   "exit": 0
+  },
+  "llvm-mos -Os": {
+   "code": 755,
+   "cycles": 96885,
+   "exit": 0
+  },
+  "llvm-mos -O2": {
+   "code": 763,
+   "cycles": 96535,
+   "exit": 0
+  }
+ },
+ {
+  "project": "breakout",
+  "cc65": {
+   "code": 977,
+   "cycles": 348960,
+   "exit": 0
+  },
+  "llvm-mos -Os": {
+   "code": 1177,
+   "cycles": 154040,
+   "exit": 0
+  },
+  "llvm-mos -O2": {
+   "code": 1343,
+   "cycles": 115320,
+   "exit": 0
+  }
+ },
+ {
+  "project": "frogger",
+  "cc65": {
+   "code": 2708,
+   "cycles": 1725165,
+   "exit": 0
+  },
+  "llvm-mos -Os": {
+   "code": 2681,
+   "cycles": 362608,
+   "exit": 0
+  },
+  "llvm-mos -O2": {
+   "code": 2923,
+   "cycles": 271704,
+   "exit": 0
+  }
+ },
+ {
+  "project": "pacman",
+  "cc65": {
+   "code": 716,
+   "cycles": 423095,
+   "exit": 0
+  },
+  "llvm-mos -Os": {
+   "code": 826,
+   "cycles": 149096,
+   "exit": 0
+  },
+  "llvm-mos -O2": {
+   "code": 1003,
+   "cycles": 113796,
+   "exit": 0
+  }
+ },
+ {
+  "project": "platformer",
+  "cc65": {
+   "code": 3110,
+   "cycles": 999401,
+   "exit": 0
+  },
+  "llvm-mos -Os": {
+   "code": 3962,
+   "cycles": 324474,
+   "exit": 0
+  },
+  "llvm-mos -O2": {
+   "code": 4601,
+   "cycles": 305605,
+   "exit": 0
+  }
+ },
+ {
+  "project": "pong",
+  "cc65": {
+   "code": 1066,
+   "cycles": 196406,
+   "exit": 0
+  },
+  "llvm-mos -Os": {
+   "code": 1252,
+   "cycles": 114545,
+   "exit": 0
+  },
+  "llvm-mos -O2": {
+   "code": 1256,
+   "cycles": 114195,
+   "exit": 0
+  }
+ },
+ {
+  "project": "prg32_bounce",
+  "cc65": {
+   "code": 712,
+   "cycles": 149238,
+   "exit": 0
+  },
+  "llvm-mos -Os": {
+   "code": 879,
+   "cycles": 98657,
+   "exit": 0
+  },
+  "llvm-mos -O2": {
+   "code": 893,
+   "cycles": 99143,
+   "exit": 0
+  }
+ },
+ {
+  "project": "raycaster",
+  "cc65": {
+   "code": 2775,
+   "cycles": 330224531,
+   "exit": 0
+  },
+  "llvm-mos -Os": {
+   "code": 3971,
+   "cycles": 37109837,
+   "exit": 0
+  },
+  "llvm-mos -O2": {
+   "code": 5910,
+   "cycles": 37100601,
+   "exit": 0
+  }
+ },
+ {
+  "project": "space_invaders",
+  "cc65": {
+   "code": 698,
+   "cycles": 161607,
+   "exit": 0
+  },
+  "llvm-mos -Os": {
+   "code": 750,
+   "cycles": 97417,
+   "exit": 0
+  },
+  "llvm-mos -O2": {
+   "code": 757,
+   "cycles": 97097,
+   "exit": 0
+  }
+ },
+ {
+  "project": "tetris",
+  "cc65": {
+   "code": 1057,
+   "cycles": 400391,
+   "exit": 0
+  },
+  "llvm-mos -Os": {
+   "code": 863,
+   "cycles": 130558,
+   "exit": 0
+  },
+  "llvm-mos -O2": {
+   "code": 1380,
+   "cycles": 123368,
+   "exit": 0
+  }
+ },
+ {
+  "project": "wing_commander",
+  "cc65": {
+   "code": 4005,
+   "cycles": 2874964,
+   "exit": 0
+  },
+  "llvm-mos -Os": {
+   "code": 4768,
+   "cycles": 388249,
+   "exit": 0
+  },
+  "llvm-mos -O2": {
+   "code": 5039,
+   "cycles": 347079,
+   "exit": 0
+  }
+ },
+ {
+  "project": "pong_py",
+  "cc65": {
+   "code": 1500,
+   "cycles": 298265,
+   "exit": 0
+  },
+  "llvm-mos -Os": {
+   "code": 1243,
+   "cycles": 111534,
+   "exit": 0
+  },
+  "llvm-mos -O2": {
+   "code": 1247,
+   "cycles": 111177,
+   "exit": 0
+  }
+ }
+]
