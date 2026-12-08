@@ -70,6 +70,69 @@ class TestDecoder(unittest.TestCase):
         i = self.d(0xFAE5, 2)                  # c.bnez a3, -8
         self.assertEqual((i.op, i.rs1, i.rs2, i.imm), ("bne", 13, 0, -16))
 
+    # Encoded by GNU as (-march=rv32imac_zicsr_zifencei) and checked against
+    # objdump -M no-aliases: (word, address, op, rd, rs1, rs2, imm).
+    GNU = [
+        (0x0800, 0x00, "addi", 8, 2, 0, 16),   # c.addi4spn x8,x2,16
+        (0x4588, 0x02, "lw", 10, 11, 0, 8),   # c.lw x10,8(x11)
+        (0xc6d0, 0x04, "sw", 0, 13, 12, 12),   # c.sw x12,12(x13)
+        (0x0001, 0x06, "addi", 0, 0, 0, 0),   # c.addi x0,0
+        (0x1575, 0x08, "addi", 10, 10, 0, -3),   # c.addi x10,-3
+        (0x2025, 0x0a, "jal", 1, 0, 0, 40),   # c.jal 32
+        (0x57e5, 0x0c, "addi", 15, 0, 0, -7),   # c.li x15,-7
+        (0x7139, 0x0e, "addi", 2, 2, 0, -64),   # c.addi16sp x2,-64
+        (0x670d, 0x10, "lui", 14, 0, 0, 12288),   # c.lui x14,0x3
+        (0x808d, 0x12, "srli", 9, 9, 0, 3),   # c.srli x9,0x3
+        (0x8495, 0x14, "srai", 9, 9, 0, 5),   # c.srai x9,0x5
+        (0x9979, 0x16, "andi", 10, 10, 0, -2),   # c.andi x10,-2
+        (0x8d0d, 0x18, "sub", 10, 10, 11, 0),   # c.sub x10,x11
+        (0x8e35, 0x1a, "xor", 12, 12, 13, 0),   # c.xor x12,x13
+        (0x8f5d, 0x1c, "or", 14, 14, 15, 0),   # c.or x14,x15
+        (0x8c65, 0x1e, "and", 8, 8, 9, 0),   # c.and x8,x9
+        (0xb7f5, 0x20, "jal", 0, 0, 0, -20),   # c.j c
+        (0xc511, 0x22, "beq", 0, 10, 0, 12),   # c.beqz x10,2e
+        (0xf9e5, 0x24, "bne", 0, 11, 0, -16),   # c.bnez x11,14
+        (0x0512, 0x26, "slli", 10, 10, 0, 4),   # c.slli x10,0x4
+        (0x46d2, 0x28, "lw", 13, 2, 0, 20),   # c.lwsp x13,20(x2)
+        (0xce3a, 0x2a, "sw", 0, 2, 14, 28),   # c.swsp x14,28(x2)
+        (0x8082, 0x2c, "jalr", 0, 1, 0, 0),   # c.jr x1
+        (0x852e, 0x2e, "add", 10, 0, 11, 0),   # c.mv x10,x11
+        (0x9002, 0x30, "ebreak", 0, 0, 0, 0),   # c.ebreak 
+        (0x9282, 0x32, "jalr", 1, 5, 0, 0),   # c.jalr x5
+        (0x9636, 0x34, "add", 12, 12, 13, 0),   # c.add x12,x13
+        (0x30059573, 0x36, "csrrw", 10, 11, 0, 768),   # csrrw x10,mstatus,x11
+        (0xc00025f3, 0x3a, "csrrs", 11, 0, 0, 3072),   # csrrs x11,cycle,x0
+        (0x3001f673, 0x3e, "csrrci", 12, 3, 0, 768),   # csrrci x12,mstatus,3
+        (0x00b6252f, 0x42, "amoadd.w", 10, 12, 11, 0),   # amoadd.w x10,x11,(x12)
+        (0x08e7a6af, 0x46, "amoswap.w", 13, 15, 14, 0),   # amoswap.w x13,x14,(x15)
+        (0x1005a52f, 0x4a, "lr.w", 10, 11, 0, 0),   # lr.w x10,(x11)
+        (0x18d7262f, 0x4e, "sc.w", 12, 14, 13, 0),   # sc.w x12,x13,(x14)
+        (0x0ff0000f, 0x52, "fence", 0, 0, 0, 0),   # fence iorw,iorw
+        (0x0000100f, 0x56, "fence.i", 0, 0, 0, 0),   # fence.i 
+        (0x00000073, 0x5a, "ecall", 0, 0, 0, 0),   # ecall 
+        (0x9002, 0x5e, "ebreak", 0, 0, 0, 0),   # c.ebreak 
+        (0x4075d513, 0x60, "srai", 10, 11, 0, 7),   # srai x10,x11,0x7
+        (0x0075d513, 0x64, "srli", 10, 11, 0, 7),   # srli x10,x11,0x7
+        (0x00759513, 0x68, "slli", 10, 11, 0, 7),   # slli x10,x11,0x7
+    ]
+
+    def test_against_gnu_encodings(self):
+        for word, addr, op, rd, rs1, rs2, imm in self.GNU:
+            i = decode.decode16(word, addr) if word < 0x10000 and word & 3 != 3 else decode.decode32(word, addr)
+            self.assertEqual((i.op, i.rd, i.rs1, i.rs2, i.imm), (op, rd, rs1, rs2, imm), hex(word))
+            self.assertEqual(i.size, 2 if word < 0x10000 and word & 3 != 3 else 4)
+
+    def test_reserved_compressed(self):
+        for h in (0x0000, 0x6101, 0x6081, 0x8002):   # illegal, addi16sp 0, lui 0, jr x0
+            with self.assertRaises(decode.DecodeError, msg=hex(h)):
+                decode.decode16(h, 0)
+        with self.assertRaises(decode.DecodeError):
+            decode.decode_at(bytes([0x1F, 0, 0, 0, 0, 0]), 0, 0)   # 48-bit instruction
+        with self.assertRaises(decode.DecodeError):
+            decode.decode_at(bytes([0x13]), 0, 0)                  # outside the image
+        with self.assertRaises(decode.DecodeError):
+            decode.decode_at(bytes([0x13, 0, 0]), 0, 0)
+
     def test_illegal(self):
         with self.assertRaises(decode.DecodeError):
             self.d(0x0000, 2)

@@ -635,6 +635,63 @@ class TestBuilds(unittest.TestCase):
         self.assertIn(901120, sizes.values())
 
 
+class TestCLI(unittest.TestCase):
+    """The command line in-process, so coverage sees it."""
+
+    def main(self, *argv):
+        import contextlib
+        import io
+        from prg32retro import cli
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = cli.main(list(argv))
+        return code, out.getvalue()
+
+    def test_check_ok_and_refused(self):
+        code, text = self.main("check", str(DATA / "demo" / "game.c"))
+        self.assertEqual(code, 0, text)
+        self.assertIn("c64", text)
+        code, text = self.main("check", str(DATA / "bad" / "game.c"))
+        self.assertEqual(code, 1, text)
+        self.assertIn("prg32_warp_drive", text)
+
+    def test_check_assembly(self):
+        code, text = self.main("check", str(HERE / "carts" / "rvsem" / "sem.S"))
+        self.assertIn(code, (0, 1), text)
+
+    def test_missing_project(self):
+        code, text = self.main("check", str(DATA / "no-such-game.c"))
+        self.assertEqual(code, 2, text)
+
+    def test_host_build_and_run(self):
+        import shutil
+        if not (shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")):
+            self.skipTest("no host C compiler")
+        with tempfile.TemporaryDirectory() as tmp:
+            code, text = self.main("build", str(DATA / "demo" / "game.c"), "--target", "host",
+                                   "--out", tmp, "--keep-work", str(Path(tmp) / "w"))
+            self.assertEqual(code, 0, text)
+            code, text = self.main("run", str(DATA / "demo" / "game.c"), "--out", str(Path(tmp) / "run"),
+                                   "--frames", "5", "--dump", "4")
+            self.assertEqual(code, 0, text)
+            self.assertTrue((Path(tmp) / "run" / "frame_00004.ppm").exists())
+
+    @unittest.skipUnless(HAVE_CC65 and HAVE_M68K, "needs cc65 and an m68k gcc")
+    def test_build_all_targets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, text = self.main("build", str(DATA / "demo" / "game.c"), "--target", "all", "--out", tmp)
+            self.assertEqual(code, 0, text)
+            names = {p.name for p in Path(tmp).iterdir()}
+            self.assertTrue({"demo-c64.prg", "demo-amiga.adf"} <= names, names)
+            code, text = self.main("build", str(DATA / "bad" / "game.c"), "--target", "c64", "--out", tmp)
+            self.assertNotEqual(code, 0, text)
+
+    def test_doctor(self):
+        code, text = self.main("doctor")
+        self.assertIn(code, (0, 1))
+        self.assertIn("cl65", text)
+
+
 class TestDoctor(unittest.TestCase):
     def test_report_runs(self):
         text, _ = toolchain.doctor()
