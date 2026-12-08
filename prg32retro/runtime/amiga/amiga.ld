@@ -4,7 +4,7 @@ ENTRY(_start)
 SECTIONS
 {
     . = 0;
-    .text : { *(.text.start) *(.text .text.*) }
+    .text : { KEEP(*(.text.start)) *(.text .text.*) }
     .rodata : { *(.rodata .rodata.*) }
     .data : { *(.data .data.*) *(.sdata .sdata.*) }
     . = ALIGN(8);

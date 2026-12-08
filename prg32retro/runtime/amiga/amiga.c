@@ -1,38 +1,61 @@
 /*
  * PRG32-retro Amiga target (OCS/ECS/AGA, 68000 and up). Takes over the
- * machine: no OS calls after start-up.
+ * machine: no OS calls after start-up, except the way back to AmigaDOS.
  *
  * Display: 320x200 low resolution, 5 bitplanes (32 colours), centred in the
- * PAL or NTSC screen, two buffers flipped in the vertical blank. Bitplanes
- * are not interleaved: plane p of a buffer starts at p * 8000.
+ * PAL or NTSC screen. Bitplanes are not interleaved: plane p of a buffer
+ * starts at p * 8000. Persistence (finding A19) as on the C64: one buffer
+ * shown and drawn until two frames in a row start with a full clear, then
+ * two buffers flipped in the vertical blank; a frame that starts drawing
+ * without a clear first gets a blitter copy of the shown buffer.
  * Colours: a PRG32 palette index gets its own colour register the first time
  * it is drawn; after 32 registers it shares the nearest one. prg32_palette_set
  * on an index that owns a register recolours the screen, as on the console.
  * Drawing: clears and rectangles use the blitter; text and sprites the CPU.
  * Input: joystick in port 2 (fire = A, second button = B), left mouse button
- * in port 1 = START. Emulators map cursor keys and fire keys to port 2.
- * Sound: Paula channels 0-3 playing a square wave.
+ * in port 1 = START; joystick in port 1 is player 2. Keyboard through the
+ * CIA-A serial port with the handshake (finding A10): cursor keys, SPACE (A),
+ * K (B), RETURN (START), and typed ASCII for prg32_read_key; the mouse in
+ * port 1 for prg32_read_mouse.
+ * Time: vertical blank count plus the beam position (1 ms steps, A8).
+ * Sound: Paula channels 0-3: tone wave tables and PCM (converted to signed
+ * 8-bit in chip RAM when needed).
+ * Saves: kept in RAM for the session (no OS after the takeover).
+ * Exit (finding A11): started from AmigaDOS, CTRL+ESC restores the system
+ * and returns to the shell; from the boot disk it does nothing.
  */
 #include "rt.h"
 
 #define REG16(o) (*(volatile uint16_t *)(0xdff000 + (o)))
 #define REG32(o) (*(volatile uint32_t *)(0xdff000 + (o)))
 #define CIAA_PRA (*(volatile uint8_t *)0xbfe001)
+#define CIAA_SDR (*(volatile uint8_t *)0xbfec01)
+#define CIAA_ICR (*(volatile uint8_t *)0xbfed01)
+#define CIAA_CRA (*(volatile uint8_t *)0xbfee01)
 
 #define DMACONR 0x002
 #define VPOSR 0x004
+#define VHPOSR 0x006
+#define JOY0DAT 0x00a
 #define JOY1DAT 0x00c
+#define ADKCONR 0x010
 #define POTGOR 0x016
+#define INTENAR 0x01c
 #define INTREQR 0x01e
+#define SERDATR 0x018
+#define SERDAT 0x030
+#define SERPER 0x032
 #define POTGO 0x034
 #define BLTCON0 0x040
 #define BLTCON1 0x042
 #define BLTAFWM 0x044
 #define BLTALWM 0x046
 #define BLTCPT 0x048
+#define BLTAPT 0x050
 #define BLTDPT 0x054
 #define BLTSIZE 0x058
 #define BLTCMOD 0x060
+#define BLTAMOD 0x064
 #define BLTDMOD 0x066
 #define BLTADAT 0x074
 #define COP1LC 0x080
@@ -43,6 +66,7 @@
 #define DMACON 0x096
 #define INTENA 0x09a
 #define INTREQ 0x09c
+#define ADKCON 0x09e
 #define BPL1PT 0x0e0
 #define BPLCON0 0x100
 #define BPLCON1 0x102
@@ -61,19 +85,22 @@
 
 extern void *rt_sysbase;
 extern uint32_t rt_vbr;
+extern uint8_t rt_from_os_keep;
 extern void rt_level3(void);
+extern void rt_level2(void);
 extern void rt_ignore_int(void);
+extern void rt_return_to_os(void);
 
 static uint8_t screens[2][BUF_BYTES] __attribute__((aligned(8)));
 static uint16_t copper[4] __attribute__((aligned(4)));
-static int8_t square[2][32] __attribute__((aligned(4)));  /* 32- and 8-sample waves */
 
 static uint8_t back;                 /* buffer being drawn */
 static uint8_t *bp;                  /* its first plane */
-static volatile uint8_t front;
+static volatile uint8_t front;       /* buffer shown */
 static volatile uint8_t flip_req;
 static volatile uint32_t frames;
 static uint8_t pal_system;
+static uint8_t single = 1, clear_streak, fresh = 1;
 
 /* ---- Colours ---- */
 
@@ -145,8 +172,29 @@ static void blit_wait(void) {
     }
 }
 
+/* A frame drawing without a clear in double-buffered mode: start from a
+ * copy of the shown buffer, one blit per plane. */
+static void first_draw(void) {
+    uint8_t p;
+    fresh = 0;
+    if (single) return;
+    for (p = 0; p < PLANES; ++p) {
+        blit_wait();
+        REG16(BLTCON0) = 0x09f0;            /* A and D, D = A */
+        REG16(BLTCON1) = 0;
+        REG16(BLTAFWM) = 0xffff;
+        REG16(BLTALWM) = 0xffff;
+        REG16(BLTAMOD) = 0;
+        REG16(BLTDMOD) = 0;
+        REG32(BLTAPT) = (uint32_t)(screens[front] + p * PLANE_BYTES);
+        REG32(BLTDPT) = (uint32_t)(bp + p * PLANE_BYTES);
+        REG16(BLTSIZE) = (uint16_t)((PRG32_GAME_H << 6) | (ROW_BYTES / 2));
+    }
+}
+
 void rt_clear(uint8_t idx) {
     uint8_t h = hw_for(idx), p;
+    fresh = 0;
     blit_wait();
     REG16(BLTCON1) = 0;
     REG16(BLTAFWM) = 0xffff;
@@ -173,9 +221,11 @@ void rt_rect(int x, int y, int w, int h, uint8_t idx) {
     int wx0 = x >> 4, words = (x1 >> 4) - wx0 + 1;
     uint16_t fwm = (uint16_t)(0xffffu >> (x & 15));
     uint16_t lwm = (uint16_t)(0xffffu << (15 - (x1 & 15)));
-    uint8_t *dst = bp + y * ROW_BYTES + wx0 * 2;
+    uint8_t *dst;
     uint16_t size = (uint16_t)((h << 6) | words);
     uint16_t mod = (uint16_t)(ROW_BYTES - words * 2);
+    if (fresh) first_draw();
+    dst = bp + y * ROW_BYTES + wx0 * 2;
     blit_wait();
     REG16(BLTCON1) = 0;
     REG16(BLTAFWM) = fwm;
@@ -198,7 +248,9 @@ void rt_rect(int x, int y, int w, int h, uint8_t idx) {
 
 void rt_glyph(int x, int y, const uint8_t *rows, uint8_t fg, uint8_t bg) {
     uint8_t f = hw_for(fg), b = hw_for(bg), p, r, sh = (uint8_t)(x & 7);
-    uint8_t *base = bp + y * ROW_BYTES + (x >> 3);
+    uint8_t *base;
+    if (fresh) first_draw();
+    base = bp + y * ROW_BYTES + (x >> 3);
     blit_wait();
     for (p = 0; p < PLANES; ++p, base += PLANE_BYTES) {
         uint8_t fb = (f >> p) & 1, bb = (b >> p) & 1;
@@ -218,33 +270,53 @@ void rt_glyph(int x, int y, const uint8_t *rows, uint8_t fg, uint8_t bg) {
     }
 }
 
-/* Sprites: converted once to per-plane 32-bit rows (left aligned). */
-#define SPRITE_CACHE 8
+/* Sprites: converted once to per-plane 32-bit rows (left aligned). The
+ * cache is keyed by pointer, size, key colour and a hash of all pixels
+ * (finding A7); the least recently used entry is replaced. */
+#define SPRITE_CACHE 12
 typedef struct {
     const uint16_t *src;
+    uint16_t key;
+    uint32_t hash, age;
     uint8_t w, h;
     uint32_t mask[24];
     uint32_t bits[24][PLANES];
 } sprite_entry;
 static sprite_entry sprites[SPRITE_CACHE];
-static uint8_t sprite_next;
+static uint32_t sprite_clock;
 
-static sprite_entry *sprite_convert(int w, int h, const uint16_t *px) {
-    int i, r, c, p;
+static uint32_t pixel_hash(const uint16_t *px, int n) {
+    uint32_t h = 2166136261u;
+    int i;
+    for (i = 0; i < n; ++i) h = (h ^ px[i]) * 16777619u;
+    return h;
+}
+
+static sprite_entry *sprite_convert(int w, int h, const uint16_t *px, uint16_t key) {
+    int i, r, c, p, oldest = 0;
+    uint32_t hash = pixel_hash(px, w * h);
     sprite_entry *e;
+    ++sprite_clock;
     for (i = 0; i < SPRITE_CACHE; ++i) {
-        if (sprites[i].src == px) return &sprites[i];
+        e = &sprites[i];
+        if (e->src == px && e->key == key && e->hash == hash && e->w == w && e->h == h) {
+            e->age = sprite_clock;
+            return e;
+        }
+        if (e->age < sprites[oldest].age) oldest = i;
     }
-    e = &sprites[sprite_next];
-    sprite_next = (uint8_t)((sprite_next + 1) % SPRITE_CACHE);
+    e = &sprites[oldest];
     e->src = px;
+    e->key = key;
+    e->hash = hash;
+    e->age = sprite_clock;
     e->w = (uint8_t)(w > 24 ? 24 : w);
     e->h = (uint8_t)(h > 24 ? 24 : h);
     for (r = 0; r < e->h; ++r) {
         uint32_t m = 0, bits[PLANES] = {0, 0, 0, 0, 0};
         for (c = 0; c < e->w; ++c) {
             uint16_t col = px[r * w + c];
-            if (col) {
+            if (col != key) {
                 uint8_t hc = hw_for(rt_index_for_rgb565(col));
                 uint32_t bit = 0x80000000u >> c;
                 m |= bit;
@@ -259,11 +331,12 @@ static sprite_entry *sprite_convert(int w, int h, const uint16_t *px) {
     return e;
 }
 
-void rt_sprite_rgb(int x, int y, int w, int h, const uint16_t *pixels) {
+void rt_sprite_rgb(int x, int y, int w, int h, const uint16_t *pixels, uint16_t key) {
     sprite_entry *e;
     int r, p, b, col, py, byte0, sh;
     if (x <= -w || y <= -h || x >= PRG32_GAME_W || y >= PRG32_GAME_H) return;
-    e = sprite_convert(w, h, pixels);
+    if (fresh) first_draw();
+    e = sprite_convert(w, h, pixels, key);
     byte0 = ((x + 64) >> 3) - 8;
     sh = x - byte0 * 8;
     blit_wait();
@@ -286,7 +359,20 @@ void rt_sprite_rgb(int x, int y, int w, int h, const uint16_t *pixels) {
     }
 }
 
-/* ---- Frame ---- */
+uint16_t rt_read_rgb565(int x, int y) {
+    const uint8_t *q = bp + y * ROW_BYTES + (x >> 3);
+    uint8_t bit = (uint8_t)(0x80 >> (x & 7)), p, reg = 0;
+    blit_wait();
+    for (p = 0; p < PLANES; ++p, q += PLANE_BYTES)
+        if (*q & bit) reg |= (uint8_t)(1u << p);
+    return hw_rgb565[reg];
+}
+
+/* ---- Frame and time ---- */
+
+static volatile uint16_t snd_frames[4];
+static uint8_t key_down[128];
+static void exit_to_os(void);
 
 void rt_vblank(void) {
     uint8_t i;
@@ -302,130 +388,376 @@ void rt_vblank(void) {
         colors_dirty = 0;
         for (i = 0; i < 32; ++i) REG16(COLOR00 + i * 2) = hw_colors[i];
     }
-    {
-        extern void rt_sound_tick(void);
-        rt_sound_tick();
+    for (i = 0; i < 4; ++i) {
+        if (snd_frames[i] && --snd_frames[i] == 0) REG16(DMACON) = (uint16_t)(1u << i);
     }
 }
 
 void rt_present(void) {
     blit_wait();
-    flip_req = 1;
-    while (flip_req) {
+    if (single) {
+        clear_streak = rt_cleared ? (uint8_t)(clear_streak + 1) : 0;
+        if (clear_streak >= 2) {
+            single = 0;
+            back = (uint8_t)(front ^ 1);
+            bp = screens[back];
+        }
+    } else {
+        flip_req = 1;
+        while (flip_req) {
+        }
+        if (!rt_cleared) {
+            single = 1;                 /* incremental drawing: draw into the shown buffer */
+            clear_streak = 0;
+            back = front;
+        } else {
+            back = (uint8_t)(front ^ 1);
+        }
+        bp = screens[back];
     }
-    back = (uint8_t)(back ^ 1);
-    bp = screens[back];
+    fresh = 1;
+    if (rt_from_os_keep && key_down[0x45] && key_down[0x63]) exit_to_os();   /* CTRL+ESC */
 }
 
-uint32_t prg32_ticks_ms(void) {
-    uint32_t f = frames;
-    return pal_system ? f * 20u : f * 50u / 3u;
+/* The beam line since the vertical blank: VPOSR bit 0 and VHPOSR bits 15-8. */
+static void now(uint32_t *f, uint32_t *line) {
+    uint32_t a;
+    do {
+        a = frames;
+        *line = ((uint32_t)(REG16(VPOSR) & 1u) << 8) | (REG16(VHPOSR) >> 8);
+    } while (a != frames);
+    *f = a;
 }
+
+/* @abi native: vertical blanks plus the beam line (one line is 64 us) */
+uint32_t prg32_ticks_ms(void) {
+    uint32_t f, line;
+    now(&f, &line);
+    return (pal_system ? f * 20u : f * 50u / 3u) + (line * 64u) / 1000u;
+}
+
+uint32_t rt_micros(void) {
+    uint32_t f, line;
+    now(&f, &line);
+    return (pal_system ? f * 20000u : f * 50000u / 3u) + line * 64u;
+}
+
+void rt_idle(void) {}
 
 /* ---- Input ---- */
 
-uint32_t prg32_input_read(void) {
-    uint16_t j = REG16(JOY1DAT);
+static uint32_t joy(uint16_t j) {
     uint32_t b = 0;
     if (j & 0x0002) b |= PRG32_BTN_RIGHT;
     if (j & 0x0200) b |= PRG32_BTN_LEFT;
     if (((j >> 1) ^ j) & 0x0001) b |= PRG32_BTN_DOWN;
     if (((j >> 1) ^ j) & 0x0100) b |= PRG32_BTN_UP;
-    if (!(CIAA_PRA & 0x80)) b |= PRG32_BTN_A;
-    if (!(REG16(POTGOR) & 0x4000)) b |= PRG32_BTN_B;
-    if (!(CIAA_PRA & 0x40)) b |= PRG32_BTN_START;
     return b;
 }
 
-/* ---- Sound ---- */
+uint32_t rt_input(uint8_t player) {
+    uint32_t b;
+    if (player == 1) {
+        b = joy(REG16(JOY0DAT));
+        if (!(CIAA_PRA & 0x40)) b |= PRG32_BTN_A;
+        return b;
+    }
+    if (player) return 0;
+    b = joy(REG16(JOY1DAT));
+    if (!(CIAA_PRA & 0x80)) b |= PRG32_BTN_A;
+    if (!(REG16(POTGOR) & 0x4000)) b |= PRG32_BTN_B;
+    if (!(CIAA_PRA & 0x40)) b |= PRG32_BTN_START;
+    /* Keyboard: cursor keys, SPACE, K, RETURN, F1 (SELECT). */
+    if (key_down[0x4c]) b |= PRG32_BTN_UP;
+    if (key_down[0x4d]) b |= PRG32_BTN_DOWN;
+    if (key_down[0x4f]) b |= PRG32_BTN_LEFT;
+    if (key_down[0x4e]) b |= PRG32_BTN_RIGHT;
+    if (key_down[0x40]) b |= PRG32_BTN_A;
+    if (key_down[0x27]) b |= PRG32_BTN_B;
+    if (key_down[0x44]) b |= PRG32_BTN_START;
+    if (key_down[0x50]) b |= PRG32_BTN_SELECT;
+    return b;
+}
 
-static volatile uint16_t snd_frames[4];
+/* Raw key codes of the Amiga keyboard (US layout) as ASCII. */
+static const char key_plain[0x50] = {
+    '`', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', '\\', 0, '0',
+    'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '[', ']', 0, '1', '2', '3',
+    'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', '\'', 0, 0, '4', '5', '6',
+    0, 'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '/', 0, '.', '7', '8', '9',
+    ' ', 8, 9, 10, 10, 27, 127, 0, 0, 0, '-', 0, 0, 0, 0, 0};
+static const char key_shift[0x50] = {
+    '~', '!', '@', '#', '$', '%', '^', '&', '*', '(', ')', '_', '+', '|', 0, '0',
+    'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '{', '}', 0, '1', '2', '3',
+    'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ':', '"', 0, 0, '4', '5', '6',
+    0, 'Z', 'X', 'C', 'V', 'B', 'N', 'M', '<', '>', '?', 0, '.', '7', '8', '9',
+    ' ', 8, 9, 10, 10, 27, 127, 0, 0, 0, '-', 0, 0, 0, 0, 0};
+static volatile uint16_t keyq[32];
+static volatile uint8_t key_head, key_tail;
 
-void rt_sound_tick(void) {
-    uint8_t c;
-    for (c = 0; c < 4; ++c) {
-        if (snd_frames[c] && --snd_frames[c] == 0) REG16(DMACON) = (uint16_t)(1u << c);
+/* Level 2 interrupt: a key code arrived on the CIA-A serial port. It must
+ * be acknowledged by holding KDAT low (serial port as output) for at least
+ * 85 us, or the keyboard stops sending (finding A10). */
+void rt_ports(void) {
+    uint8_t icr = CIAA_ICR, raw, code, line0;
+    if (!(icr & 0x08)) return;
+    raw = CIAA_SDR;
+    CIAA_CRA |= 0x40;                       /* handshake: KDAT low */
+    code = (uint8_t)~raw;
+    code = (uint8_t)((code >> 1) | (code << 7));
+    if ((code & 0x7f) < 0x78) {
+        uint8_t k = (uint8_t)(code & 0x7f);
+        key_down[k] = (uint8_t)!(code & 0x80);
+        if (!(code & 0x80) && k < 0x50) {
+            uint8_t shift = key_down[0x60] || key_down[0x61] || key_down[0x62];
+            char c = (shift ? key_shift : key_plain)[k];
+            if (c && (uint8_t)(key_tail + 1u - key_head) <= 31u) {
+                keyq[key_tail & 31u] = (uint8_t)c;
+                ++key_tail;
+            }
+        }
+    }
+    line0 = (uint8_t)(REG16(VHPOSR) >> 8);  /* at least 2 lines = 128 us */
+    while ((uint8_t)((REG16(VHPOSR) >> 8) - line0) < 3u) {
+    }
+    CIAA_CRA &= (uint8_t)~0x40;
+}
+
+uint16_t rt_key(void) {
+    uint16_t k;
+    if (key_head == key_tail) return 0;
+    k = keyq[key_head & 31u];
+    ++key_head;
+    return k;
+}
+
+static uint16_t mouse_last;
+static uint8_t mouse_seen;
+
+/* The mouse in port 1: JOY0DAT counters; left = CIA-A /FIR0, right = POTGOR DATLY. */
+int rt_mouse(int16_t *dx, int16_t *dy, uint8_t *buttons) {
+    uint16_t m = REG16(JOY0DAT);
+    if (!mouse_seen) {
+        mouse_last = m;
+        mouse_seen = 1;
+    }
+    *dx = (int16_t)(int8_t)((m & 0xff) - (mouse_last & 0xff));
+    *dy = (int16_t)(int8_t)((m >> 8) - (mouse_last >> 8));
+    mouse_last = m;
+    *buttons = (uint8_t)((!(CIAA_PRA & 0x40) ? PRG32_MOUSE_LEFT : 0) |
+                         (!(REG16(POTGOR) & 0x0400) ? PRG32_MOUSE_RIGHT : 0));
+    return 1;
+}
+
+/* ---- Sound: Paula ---- */
+
+const uint8_t rt_voice_count = 4;
+static int8_t waves[4][32] __attribute__((aligned(4)));  /* pulse, triangle, saw, (noise) */
+static int8_t noise[256] __attribute__((aligned(4)));
+static int8_t silence[4] __attribute__((aligned(4)));
+#define POOL 32768u
+static int8_t pool[POOL] __attribute__((aligned(4)));
+static uint32_t pool_used;
+static struct {
+    const uint8_t *src;
+    uint32_t len;
+    uint8_t fmt;
+    int8_t *dst;
+} conv[16];
+static uint8_t conv_next;
+
+static uint32_t paula_clock(void) { return pal_system ? 3546895u : 3579545u; }
+
+static uint16_t period_for(uint32_t rate) {
+    uint32_t p = rate ? paula_clock() / rate : 65535u;
+    if (p < 124u) p = 124u;
+    if (p > 65535u) p = 65535u;
+    return (uint16_t)p;
+}
+
+static void wait_lines(uint8_t n) {
+    uint8_t l0 = (uint8_t)(REG16(VHPOSR) >> 8);
+    while ((uint8_t)((REG16(VHPOSR) >> 8) - l0) < n) {
     }
 }
 
-static void voice_start(uint8_t c, uint32_t hz, uint8_t vol, uint32_t ms) {
-    uint32_t clock = pal_system ? 3546895u : 3579545u;
-    uint32_t period;
+/* Start channel c on [data, data+len), then latch [loop, loop+loop_len) or
+ * silence for what plays after the first pass. */
+static void paula_start(uint8_t c, const int8_t *data, uint32_t len, const int8_t *loop,
+                        uint32_t loop_len, uint16_t period, uint8_t vol, uint32_t ms) {
     uint16_t base = (uint16_t)(AUD0 + c * 0x10);
-    int8_t *wave = square[0];
-    uint16_t len = 32;
-    uint32_t fr = (ms + 19u) / 20u;
-    if (!hz) return;
-    period = clock / (hz * 32u);
-    if (period < 124) {
-        wave = square[1];
-        len = 8;
-        period = clock / (hz * 8u);
-        if (period < 124) period = 124;
-    }
-    if (period > 65535u) period = 65535u;
+    uint32_t fr = ms ? (ms * (pal_system ? 50u : 60u) + 999u) / 1000u : 0;
+    len &= ~1u;
+    if (len < 2) return;
+    if (len > 131070u) len = 131070u;
     REG16(DMACON) = (uint16_t)(1u << c);            /* stop, then restart */
-    REG32(base + 0) = (uint32_t)wave;
+    REG32(base + 0) = (uint32_t)data;
     REG16(base + 4) = (uint16_t)(len / 2);
-    REG16(base + 6) = (uint16_t)period;
+    REG16(base + 6) = period;
     REG16(base + 8) = vol > 64 ? 64 : vol;
-    snd_frames[c] = (uint16_t)(fr ? (fr > 65535u ? 65535u : fr) : 1);
+    snd_frames[c] = (uint16_t)(fr > 65535u ? 65535u : fr);
     REG16(DMACON) = (uint16_t)(0x8200u | (1u << c));
+    wait_lines(3);                                   /* the first pass is latched */
+    loop_len &= ~1u;
+    if (loop && loop_len >= 2) {
+        REG32(base + 0) = (uint32_t)loop;
+        REG16(base + 4) = (uint16_t)(loop_len > 131070u ? 65535u : loop_len / 2);
+    } else {
+        REG32(base + 0) = (uint32_t)silence;
+        REG16(base + 4) = 1;
+    }
 }
 
-void prg32_buzzer_tone(uint32_t hz, uint32_t ms, uint16_t duty) {
-    uint32_t vol = duty ? (duty > 1023u ? 64u : (duty * 64u + 1022u) / 1023u) : 48u;
-    if (!ms) return;
-    voice_start(0, hz, (uint8_t)vol, ms);
+void rt_voice_tone(uint8_t v, uint32_t hz, uint8_t wave, uint8_t vol, int8_t pan, uint32_t ms) {
+    const int8_t *w;
+    uint32_t len = 32, rate;
+    (void)pan;
+    if (v >= 4 || !hz) return;
+    wave &= 3u;
+    w = wave == RT_WAVE_NOISE ? noise : waves[wave];
+    if (wave == RT_WAVE_NOISE) len = 256;
+    rate = hz * (wave == RT_WAVE_NOISE ? 8u : 32u);
+    if (paula_clock() / rate < 124u && wave != RT_WAVE_NOISE) {
+        len = 8;                                     /* high notes: 8-sample cycle */
+        rate = hz * 8u;
+        w = waves[wave] + 0;                         /* first 8 bytes approximate the cycle */
+    }
+    paula_start(v, w, len, w, len, period_for(rate), vol, ms);
 }
 
-void prg32_audio_note(uint8_t channel, uint8_t instrument, uint8_t note,
-                      uint8_t volume, uint32_t duration_ms) {
-    /* 440 * 2^((note-69)/12) from a one-octave table */
-    static const uint16_t octave[12] = {8372, 8870, 9397, 9956, 10548, 11175,
-                                        11840, 12544, 13290, 14080, 14917, 15804};
-    uint32_t hz;
-    int o;
-    (void)instrument;
-    if (note > 127) return;
-    o = note / 12;
-    hz = octave[note % 12];            /* octave 10 (MIDI 120..131), Hz */
-    hz >>= (10 - o);
-    if (!hz) hz = 1;
-    voice_start((uint8_t)(channel & 3), hz, (uint8_t)((volume + 3u) / 4u),
-                duration_ms ? duration_ms : 500u);
+/* PCM in Paula's format: signed 8-bit at an even address. Other formats,
+ * and odd addresses, are converted once into a chip RAM pool. */
+static const int8_t *as_paula(const uint8_t *data, uint32_t len, uint8_t fmt) {
+    uint32_t i, n;
+    int8_t *d;
+    if (fmt == 1 && !((uint32_t)data & 1u)) return (const int8_t *)data;
+    for (i = 0; i < 16; ++i)
+        if (conv[i].src == data && conv[i].len == len && conv[i].fmt == fmt) return conv[i].dst;
+    n = (len + 1u) & ~1u;
+    if (pool_used + n > POOL) pool_used = 0;         /* reuse the pool from the start */
+    if (n > POOL) n = POOL;
+    d = pool + pool_used;
+    for (i = 0; i < n && i < len; ++i)
+        d[i] = fmt == 2 ? (int8_t)data[2 * i + 1] : fmt == 1 ? (int8_t)data[i]
+                                                            : (int8_t)(data[i] ^ 0x80u);
+    if (len & 1u) d[len] = 0;
+    conv[conv_next].src = data;
+    conv[conv_next].len = len;
+    conv[conv_next].fmt = fmt;
+    conv[conv_next].dst = d;
+    conv_next = (uint8_t)((conv_next + 1u) & 15u);
+    pool_used += n;
+    return d;
 }
 
-void prg32_audio_note_off(uint8_t channel) {
-    uint8_t c = (uint8_t)(channel & 3);
-    snd_frames[c] = 0;
-    REG16(DMACON) = (uint16_t)(1u << c);
+void rt_voice_pcm(uint8_t v, const uint8_t *data, uint32_t len, uint32_t loop_start,
+                  uint32_t loop_len, uint32_t rate, uint8_t vol, int8_t pan, uint8_t fmt) {
+    const int8_t *d;
+    (void)pan;
+    if (v >= 4 || !data || !len || !rate) return;
+    d = as_paula(data, len, fmt);
+    if (len > POOL && d >= pool && d < pool + POOL) len = POOL;
+    paula_start(v, d, len, loop_len ? d + loop_start : 0, loop_len, period_for(rate), vol,
+                loop_len ? 0 : (len * 1000u) / rate + 1u);
 }
 
-/* ---- Start-up ---- */
+void rt_voice_volume(uint8_t v, uint8_t vol) {
+    if (v < 4) REG16(AUD0 + v * 0x10 + 8) = vol > 64 ? 64 : vol;
+}
+
+void rt_voice_rate(uint8_t v, uint32_t hz) {
+    if (v < 4) REG16(AUD0 + v * 0x10 + 6) = period_for(hz);
+}
+
+void rt_voice_off(uint8_t v) {
+    if (v >= 4) return;
+    snd_frames[v] = 0;
+    REG16(DMACON) = (uint16_t)(1u << v);
+}
+
+int rt_voice_busy(uint8_t v) { return v < 4 && (REG16(DMACONR) & (1u << v)) != 0; }
+
+/* ---- Saves: RAM for the session ---- */
+
+#define SLOTS 10
+const uint16_t rt_store_max = 4096u + 16u;
+const uint8_t rt_store_persistent = 0;
+static uint8_t store[SLOTS][4096u + 16u];
+static int32_t store_len[SLOTS] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+
+int32_t rt_store_read(uint8_t slot, uint16_t offset, uint8_t *buf, uint16_t cap) {
+    int32_t n, i;
+    if (slot >= SLOTS || store_len[slot] < 0) return -1;
+    n = store_len[slot];
+    for (i = 0; i < cap && offset + i < n; ++i) buf[i] = store[slot][offset + i];
+    return n;
+}
+
+int rt_store_write(uint8_t slot, const uint8_t *head, uint16_t hlen, const uint8_t *data,
+                   uint16_t len) {
+    uint32_t i;
+    if (slot >= SLOTS || (uint32_t)hlen + len > rt_store_max) return -1;
+    for (i = 0; i < hlen; ++i) store[slot][i] = head[i];
+    for (i = 0; i < len; ++i) store[slot][hlen + i] = data[i];
+    store_len[slot] = (int32_t)hlen + len;
+    return 0;
+}
+
+int rt_store_delete(uint8_t slot) {
+    if (slot >= SLOTS) return -1;
+    store_len[slot] = -1;
+    return 0;
+}
+
+/* ---- Debug text: a RAM ring and the serial port (9600 baud) ---- */
+
+char rt_debug_ring[256];
+uint8_t rt_debug_head;
+
+void rt_debug_putc(char c) {
+    uint32_t spin = 20000;
+    rt_debug_ring[rt_debug_head++] = c;
+    while (!(REG16(SERDATR) & 0x2000) && --spin) {
+    }
+    REG16(SERDAT) = (uint16_t)(0x100u | (uint8_t)c);
+}
+
+/* ---- Start-up and exit ---- */
+
+static uint16_t os_intena, os_dmacon, os_adkcon;
+static void *os_vectors[8];
 
 void rt_hw_init(void) {
     int i;
     void **vectors = (void **)rt_vbr;
+    uint32_t seed = 0x1234567u;
     pal_system = *((volatile uint8_t *)rt_sysbase + 530) != 60;   /* VBlankFrequency */
 
+    os_intena = REG16(INTENAR);
+    os_dmacon = REG16(DMACONR);
+    os_adkcon = REG16(ADKCONR);
     REG16(INTENA) = 0x7fff;
     REG16(INTREQ) = 0x7fff;
     REG16(INTREQ) = 0x7fff;
     REG16(DMACON) = 0x7fff;
-    for (i = 25; i <= 31; ++i) vectors[i] = (void *)rt_ignore_int;   /* levels 1-7 */
+    for (i = 0; i < 7; ++i) {
+        os_vectors[i] = vectors[25 + i];
+        vectors[25 + i] = (void *)rt_ignore_int;   /* levels 1-7 */
+    }
+    vectors[26] = (void *)rt_level2;
     vectors[27] = (void *)rt_level3;
 
     for (i = 0; i < 256; ++i) hwmap[i] = 0xff;
     hw_used = 0;
     hw_for(0);                         /* black is colour 0 (border) */
-    for (i = 0; i < 16; ++i) {
-        square[0][i] = 100;
-        square[0][i + 16] = -100;
+    for (i = 0; i < 32; ++i) {
+        waves[RT_WAVE_PULSE][i] = (int8_t)(i < 16 ? 100 : -100);
+        waves[RT_WAVE_TRIANGLE][i] = (int8_t)(i < 16 ? -120 + i * 15 : 120 - (i - 16) * 15);
+        waves[RT_WAVE_SAW][i] = (int8_t)(-124 + i * 8);
     }
-    for (i = 0; i < 4; ++i) {
-        square[1][i] = 100;
-        square[1][i + 4] = -100;
+    for (i = 0; i < 256; ++i) {
+        seed = seed * 1103515245u + 12345u;
+        noise[i] = (int8_t)(seed >> 16);
     }
 
     REG16(FMODE) = 0;
@@ -451,15 +783,36 @@ void rt_hw_init(void) {
     copper[1] = 0xfffe;
     REG32(COP1LC) = (uint32_t)copper;
     REG16(POTGO) = 0xff00;
+    REG16(ADKCON) = 0x00ff;            /* no audio modulation */
+    REG16(SERPER) = pal_system ? 368 : 371;   /* 9600 baud */
     for (i = 0; i < 4; ++i) REG16(AUD0 + i * 0x10 + 8) = 0;
 
     front = 0;
-    back = 1;
-    bp = screens[1];
+    back = 0;                          /* single-buffered at start */
+    bp = screens[0];
     colors_dirty = 1;
+    (void)CIAA_ICR;
+    CIAA_ICR = 0x88;                   /* serial port (keyboard) interrupt on */
+    CIAA_CRA &= (uint8_t)~0x40;        /* serial port as input */
     REG16(DMACON) = 0x8000 | 0x0200 | 0x0100 | 0x0040;   /* DMA, bitplanes, blitter */
-    REG16(INTENA) = 0xc020;            /* master + VERTB */
+    REG16(INTENA) = 0xc028;            /* master + VERTB + PORTS */
     __asm__ volatile("move.w #0x2000,%%sr" ::: "memory");
+}
+
+static void exit_to_os(void) {
+    int i;
+    void **vectors = (void **)rt_vbr;
+    __asm__ volatile("move.w #0x2700,%%sr" ::: "memory");
+    blit_wait();
+    REG16(INTENA) = 0x7fff;
+    REG16(DMACON) = 0x7fff;
+    REG16(INTREQ) = 0x7fff;
+    for (i = 0; i < 7; ++i) vectors[25 + i] = os_vectors[i];
+    REG16(ADKCON) = 0x7fff;
+    REG16(ADKCON) = (uint16_t)(0x8000u | os_adkcon);
+    REG16(DMACON) = (uint16_t)(0x8000u | os_dmacon);
+    REG16(INTENA) = (uint16_t)(0xc000u | os_intena);
+    rt_return_to_os();
 }
 
 /* gcc may emit calls to these. Weak: a cartridge may define its own. */
@@ -493,4 +846,19 @@ __attribute__((weak)) size_t strlen(const char *s) {
     size_t n = 0;
     while (s[n]) ++n;
     return n;
+}
+
+__attribute__((weak)) int memcmp(const void *a, const void *b, size_t n) {
+    const uint8_t *x = a, *y = b;
+    for (; n; --n, ++x, ++y)
+        if (*x != *y) return *x < *y ? -1 : 1;
+    return 0;
+}
+
+__attribute__((weak)) int strcmp(const char *a, const char *b) {
+    while (*a && *a == *b) {
+        ++a;
+        ++b;
+    }
+    return (uint8_t)*a - (uint8_t)*b;
 }

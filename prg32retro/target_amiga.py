@@ -15,7 +15,7 @@ from pathlib import Path
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection
 
-from . import toolchain
+from . import runtime_build as rb, toolchain
 from .project import Project
 
 RUNTIME = Path(__file__).resolve().parent / "runtime"
@@ -36,9 +36,12 @@ def _run(cmd, cwd=None):
     return out
 
 
+# -funsigned-char and -fwrapv: char and overflow behave as on the RISC-V
+# console (finding A2); sections let the linker drop unused runtime modules.
 CFLAGS = ["-m68000", "-O2", "-std=gnu99", "-ffreestanding", "-fno-pic", "-fno-pie",
           "-fomit-frame-pointer", "-fno-asynchronous-unwind-tables", "-fno-exceptions",
-          "-msoft-float", "-Wall", "-Wno-unused-function"]
+          "-msoft-float", "-funsigned-char", "-fwrapv", "-ffunction-sections",
+          "-fdata-sections", "-Wall", "-Wno-unused-function"]
 
 
 def _gcc(m68k_prefix: str | None) -> str:
@@ -55,17 +58,17 @@ def _assemble(gcc: str, src: Path, obj: Path, defsyms=()):
     _run(cmd)
 
 
-def compile_and_link(project: Project, work: Path, m68k_prefix: str | None = None) -> Path:
+def compile_and_link(project: Project, work: Path, m68k_prefix: str | None = None,
+                     audio_block: bytes | None = None, buzzer_blocking: bool = True) -> Path:
     gcc = _gcc(m68k_prefix)
     work.mkdir(parents=True, exist_ok=True)
-    p = project.entry_prefix
-    defs = [f"-DPRG32_ENTRY_INIT={p}_init", f"-DPRG32_ENTRY_UPDATE={p}_update",
-            f"-DPRG32_ENTRY_DRAW={p}_draw"]
-    inc = ["-I", RUNTIME / "include", "-I", RUNTIME / "common"]
+    defs = rb.entry_defines(project.entry_prefix)
+    inc = ["-I", RUNTIME / "amiga" / "include", "-I", RUNTIME / "include", "-I", RUNTIME / "common"]
     objs = []
+    config = rb.write_build_config(work, audio_block, buzzer_blocking)
     units = [(s, [s.parent]) for s in project.sources] + [
-        (RUNTIME / "common" / "prg32_common.c", []), (RUNTIME / "common" / "font8.c", []),
-        (RUNTIME / "amiga" / "amiga.c", [])]
+        (m, []) for m in rb.common_sources()] + [
+        (RUNTIME / "amiga" / "amiga.c", []), (config, [])]
     for i, (src, extra) in enumerate(units):
         obj = work / f"{i:02d}_{src.stem}.o"
         cmd = [gcc, *CFLAGS, *defs, *inc]
@@ -77,7 +80,8 @@ def compile_and_link(project: Project, work: Path, m68k_prefix: str | None = Non
     _assemble(gcc, RUNTIME / "amiga" / "crt0.s", crt0)
     elf = work / "game.elf"
     link = [gcc, "-m68000", "-nostdlib", "-nostartfiles", "-static", "-no-pie",
-            "-T", RUNTIME / "amiga" / "amiga.ld", "-Wl,-q", "-o", elf, crt0, *objs]
+            "-T", RUNTIME / "amiga" / "amiga.ld", "-Wl,-q", "-Wl,--gc-sections", "-o", elf, crt0,
+            *objs]
     try:
         _run(link[:1] + ["-Wl,--no-warn-rwx-segments"] + link[1:])
     except BuildError as exc:
@@ -174,10 +178,11 @@ def write_adf(path: Path, work: Path, gcc: str, image: bytes, bss: int, relocs: 
 _last = {}
 
 
-def build(project: Project, work: Path, dist: Path, m68k_prefix: str | None = None) -> list[Path]:
+def build(project: Project, work: Path, dist: Path, m68k_prefix: str | None = None,
+          audio_block: bytes | None = None, buzzer_blocking: bool = True) -> list[Path]:
     dist.mkdir(parents=True, exist_ok=True)
     gcc = _gcc(m68k_prefix)
-    elf = compile_and_link(project, work, m68k_prefix)
+    elf = compile_and_link(project, work, m68k_prefix, audio_block, buzzer_blocking)
     image, bss, relocs = extract(elf)
     adf = dist / f"{project.name}-amiga.adf"
     exe = dist / f"{project.name}-amiga"

@@ -38,6 +38,7 @@ boot:
         add.l   %d2,(%a4,%d1.l)
 2:      subq.l  #1,%d0
         bpl.s   1b
+        move.l  #0x424f4f54,%d7         | "BOOT": no OS to return to
         jmp     (%a4)
 fail:   moveq   #-1,%d0
         rts

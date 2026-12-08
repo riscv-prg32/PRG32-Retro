@@ -5,9 +5,19 @@
         .section .text.start,"ax"
         .globl  _start
 _start:
+        move.l  %sp,rt_os_sp_keep       | the caller's stack: return address on top
+        moveq   #0,%d1
+        cmp.l   #0x424f4f54,%d7         | started by the bootblock?
+        beq.s   0f
+        moveq   #1,%d1                  | no: by AmigaDOS, which we can return to
+0:      move.b  %d1,rt_from_os_keep
         move.l  4.w,%a6                 | exec.library
         move.l  %a6,rt_sysbase_keep
-        jsr     -150(%a6)             | SuperState(): supervisor mode for good
+        lea     gfxname(%pc),%a1
+        jsr     -408(%a6)               | OldOpenLibrary("graphics.library")
+        move.l  %d0,rt_gfxbase_keep
+        jsr     -150(%a6)               | SuperState(): supervisor mode
+        move.l  %d0,rt_os_ssp_keep
         move.w  #0x2700,%sr             | no interrupts while we set up
         lea     rt_stack_top,%sp
         | clear .bss
@@ -28,6 +38,34 @@ _start:
         jsr     main
 4:      bra.s   4b
 
+| Back to AmigaDOS (finding A11): amiga.c has restored the interrupt
+| vectors, DMA and interrupt enables; this restores the OS copper list and
+| view, leaves supervisor mode and returns 0 to the shell.
+        .globl  rt_return_to_os
+rt_return_to_os:
+        move.w  #0x2700,%sr
+        move.l  rt_gfxbase_keep,%a6
+        move.l  38(%a6),0xdff080        | COP1LC = GfxBase->copinit
+        move.w  #0,0xdff088             | COPJMP1
+        move.l  rt_os_sp_keep,%sp
+        move.l  rt_sysbase_keep,%a6
+        move.l  rt_os_ssp_keep,%d0
+        jsr     -156(%a6)               | UserState(ssp)
+        move.l  rt_gfxbase_keep,%a6
+        move.l  34(%a6),%a1             | GfxBase->ActiView
+        jsr     -222(%a6)               | LoadView
+        jsr     -270(%a6)               | WaitTOF
+        jsr     -270(%a6)
+        move.l  %a6,%a1
+        move.l  rt_sysbase_keep,%a6
+        jsr     -414(%a6)               | CloseLibrary(graphics)
+        moveq   #0,%d0
+        rts
+
+gfxname:
+        .asciz  "graphics.library"
+        .even
+
         .text
         .globl  rt_level3
 rt_level3:
@@ -40,6 +78,19 @@ rt_level3:
         move.w  #0x0020,0xdff09c        | twice: fast CPUs
 1:      move.w  #0x0050,0xdff09c        | drop COPER/BLIT requests
         movem.l (%sp)+,%d0-%d1/%a0-%a1
+        rte
+
+| Level 2 (PORTS): the CIA-A serial port, i.e. the keyboard.
+        .globl  rt_level2
+rt_level2:
+        movem.l %d0-%d1/%a0-%a1,-(%sp)
+        move.w  0xdff01e,%d0
+        btst    #3,%d0
+        beq.s   1f
+        jsr     rt_ports
+        move.w  #0x0008,0xdff09c
+        move.w  #0x0008,0xdff09c
+1:      movem.l (%sp)+,%d0-%d1/%a0-%a1
         rte
 
         .globl  rt_ignore_int
@@ -160,9 +211,18 @@ __modsi3:
         rts
 
         .data
-        .globl  rt_sysbase
+        .globl  rt_sysbase, rt_from_os_keep
 rt_sysbase_keep:
         .long   0
+rt_gfxbase_keep:
+        .long   0
+rt_os_sp_keep:
+        .long   0
+rt_os_ssp_keep:
+        .long   0
+rt_from_os_keep:
+        .byte   0
+        .even
         .bss
         .align  4
 rt_sysbase:     .space 4
